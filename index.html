@@ -38,6 +38,10 @@
   body.back-black { --back: radial-gradient(circle, #6b6f78 0 1.6px, transparent 2px) 0 0 / 7px 7px, #1c1d22; --back-edge: #d9b25a; }
   body.back-gold  { --back: repeating-linear-gradient(-45deg, #e0a92a 0 4px, #b07c0c 4px 8px); }
   body.back-ornament { --back: repeating-radial-gradient(circle at 50% 50%, #6b2fb8 0 3px, #8d4fd8 3px 6px); }
+  /* VIP карта сырттары мен үстел */
+  body.back-vipgold { --back: radial-gradient(circle at 50% 50%, #fff3c4 0 2px, transparent 2.5px) 0 0 / 9px 9px, linear-gradient(135deg, #b8860b, #ffd76a 45%, #a0700a); --back-edge: #fff7d6; }
+  body.back-vipdiamond { --back: repeating-linear-gradient(60deg, rgba(255,255,255,.35) 0 2px, transparent 2px 9px), repeating-linear-gradient(-60deg, rgba(255,255,255,.35) 0 2px, transparent 2px 9px), linear-gradient(135deg, #2bc0e4, #6a5cff 60%, #c86dd7); --back-edge: #e8f8ff; }
+  body.felt-royal { --felt-1: #6b1530; --felt-2: #3d0b1c; --felt-3: #1f0510; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; }
   body {
@@ -69,7 +73,11 @@
   }
   .pill.coins { color: var(--gold); }
   .topbar .grow { flex: 1; }
-  .iconbtn { width: 36px; height: 36px; border-radius: 12px; background: var(--glass); font-size: 18px; }
+  .iconbtn { width: 36px; height: 36px; border-radius: 12px; background: var(--glass); font-size: 18px; flex: 0 0 auto; }
+  .topbar { gap: 5px; padding-left: 8px; padding-right: 8px; }
+  .topbar .iconbtn { width: 34px; height: 34px; font-size: 17px; }
+  .topbar .pill { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 6px 9px; }
+  .topbar .grow { flex: 1 1 0; min-width: 0; }
 
   /* ---------- Қарсыластар ---------- */
   .opps { position: relative; z-index: 2; display: flex; justify-content: center; gap: 6px; padding: 4px 8px 0; flex-wrap: nowrap; }
@@ -330,6 +338,41 @@
   .chatform input { flex: 1; min-width: 0; border: 0; border-radius: 14px; padding: 12px; font-size: 16px; background: rgba(255,255,255,.95); color: var(--ink); user-select: text; -webkit-user-select: text; }
   .chatform .btn { min-width: 52px; padding: 0 14px; font-size: 20px; }
   .bubble.chatb { max-width: 160px; white-space: normal; text-align: center; font-size: 12px; animation-duration: 4s; }
+  /* VIP */
+  .avatar.vip { background: conic-gradient(var(--ring) calc(var(--p) * 1turn), #f5c451 0) !important; box-shadow: 0 0 12px rgba(245,196,81,.7); }
+  .avatar.vip::after { content: "👑"; position: absolute; top: -12px; left: 50%; transform: translateX(-50%) rotate(-8deg); font-size: 15px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+  .vipname { color: #ffd76a !important; font-weight: 800; }
+  .viptag { display: inline-block; font-size: 10px; font-weight: 900; padding: 1px 6px; border-radius: 6px; background: linear-gradient(90deg, #ffd76a, #f5a623); color: #3a2400; vertical-align: middle; }
+  .dia { color: #7fe3ff; }
+  .shopbtn { background: linear-gradient(90deg, #2bc0e4, #6a5cff); color: #fff; box-shadow: 0 4px 0 #3a2f9c, 0 8px 16px rgba(0,0,0,.3); }
+  .packs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pack { position: relative; border-radius: 16px; padding: 14px 8px 12px; text-align: center; background: linear-gradient(160deg, rgba(127,227,255,.16), rgba(106,92,255,.18)); border: 1px solid rgba(127,227,255,.3); cursor: pointer; }
+  .pack:active { transform: scale(.97); }
+  .pack .d { font-size: 26px; font-weight: 900; }
+  .pack .s { margin-top: 6px; display: inline-block; padding: 5px 12px; border-radius: 10px; background: #ffd76a; color: #3a2400; font-weight: 900; }
+  .pack .bonus { position: absolute; top: -8px; right: -4px; font-size: 11px; font-weight: 900; background: #ff4d5e; color: #fff; padding: 2px 7px; border-radius: 8px; }
+  .vipcard { border-radius: 18px; padding: 14px; background: linear-gradient(150deg, rgba(255,215,106,.22), rgba(160,112,10,.25)); border: 1px solid rgba(255,215,106,.45); display: flex; flex-direction: column; gap: 10px; }
+  .vipcard ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
+  .vipcard .plans { display: flex; gap: 8px; }
+  .vipcard .plans .btn { flex: 1; min-width: 0; padding: 11px 6px; font-size: 14px; }
+  .sw .lock { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; background: rgba(0,0,0,.45); border-radius: inherit; }
+  .emopop button.vipe { position: relative; }
+  .emopop button.locked { opacity: .45; }
+  /* Рация */
+  .iconbtn.mic.on { background: #e5384f; animation: micPulse 1.1s ease-in-out infinite; }
+  @keyframes micPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(229,56,79,.6); } 50% { box-shadow: 0 0 0 8px rgba(229,56,79,0); } }
+  .iconbtn.muted { opacity: .5; }
+  .avatar.talking { box-shadow: 0 0 0 3px #5ee6a0, 0 0 16px #5ee6a0; animation: talk .5s ease-in-out infinite alternate; }
+  @keyframes talk { from { transform: scale(1); } to { transform: scale(1.07); } }
+  .seat .mic-ic { position: absolute; left: 2px; bottom: 44px; font-size: 13px; }
+  .msg.vip .who { color: #ffd76a !important; }
+  .ptabs { display: flex; gap: 4px; background: rgba(0,0,0,.25); border-radius: 12px; padding: 3px; }
+  .ptabs button { flex: 1; padding: 8px 0; border-radius: 9px; font-weight: 800; color: var(--muted); background: transparent; }
+  .ptabs button.on { background: var(--gold); color: var(--ink); }
+  .payrow { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 12px; background: rgba(255,255,255,.06); font-size: 13px; }
+  .payrow .inf { flex: 1; min-width: 0; }
+  .payrow .inf b { display: block; font-size: 14px; }
+  .payrow button { padding: 7px 10px; border-radius: 10px; background: #ff8a7a; color: #fff; font-weight: 800; font-size: 12px; }
   .stamp.caught { color: #ffd166; border-color: #ffd166; font-size: 24px; }
 </style>
 </head>
@@ -340,6 +383,8 @@
     <span class="pill coins" id="coinsPill">💰 —</span>
     <span class="pill" id="roomPill"></span>
     <span class="grow"></span>
+    <button class="iconbtn mic" id="micBtn">🎙</button>
+    <button class="iconbtn" id="spkBtn">🔊</button>
     <button class="iconbtn chatbtn" id="chatBtn">💬<i class="unread hidden" id="chatUnread"></i></button>
     <button class="iconbtn" id="emoBtn">😊</button>
     <button class="iconbtn" id="menuBtn">☰</button>
@@ -385,6 +430,7 @@
       </div>
       <button class="bonusbtn hidden" id="dailyBtn"></button>
     </div>
+    <button class="btn shopbtn" id="shopBtn"></button>
     <div class="box">
       <h3 data-t>👥 Бөлме құру</h3>
       <div class="muted" data-t>Ойыншылар саны</div>
@@ -428,7 +474,7 @@
     <div class="tags" id="lobbyTags" style="justify-content:center"></div>
     <div class="muted" style="text-align:center" id="lobbyInfo"></div>
     <div class="plist" id="lobbyList"></div>
-    <button class="btn ghost" id="lobbyChatBtn" data-t>💬 Чат</button>
+    <div class="row"><button class="btn ghost" id="lobbyChatBtn" style="flex:1" data-t>💬 Чат</button><button class="btn ghost" id="lobbyMicBtn" style="flex:1"></button></div>
     <button class="btn" id="inviteBtn" data-t>📨 Досты шақыру</button>
     <button class="btn" id="startBtn" data-t>▶ Бастау</button>
     <div class="muted" style="text-align:center" id="lobbyHint"></div>
@@ -478,10 +524,35 @@
   <div class="panel">
     <div class="logo"><h1 style="font-size:30px" data-t>🛠 Әкімші</h1></div>
     <div class="stats" id="aStats"></div>
+    <div class="ptabs" id="aTabs"><button data-tab="players" class="on" data-t>Ойыншылар</button><button data-tab="pays" data-t>⭐ Төлемдер</button></div>
+    <div class="plist hidden" id="aPays"></div>
+    <div id="aPlayersBox" style="display:flex;flex-direction:column;gap:12px">
     <div class="row"><input class="smallfield" id="aQuery" data-tp="Аты, @username немесе id" autocomplete="off"><button class="btn ghost" id="aSearch" style="min-width:70px">🔍</button></div>
     <div class="muted" data-t>Сома жазып, ＋ немесе － басыңыз</div>
     <div class="plist" id="aList"></div>
+    </div>
     <button class="btn ghost" id="aBack" data-t>Артқа</button>
+  </div>
+</div>
+
+<!-- Дүкен -->
+<div class="screen hidden" id="shopScreen">
+  <div class="panel">
+    <div class="logo"><h1 style="font-size:30px" data-t>💎 Дүкен</h1></div>
+    <div class="box" style="align-items:center"><div class="muted" data-t>Сіздің алмазыңыз</div><div style="font-size:34px;font-weight:900" class="dia" id="shopDia">0 💎</div><div class="muted" id="shopCoins"></div></div>
+    <div class="box"><h3 data-t>⭐ Алмаз сатып алу (Telegram Stars)</h3><div class="packs" id="packs"></div></div>
+    <div class="vipcard">
+      <h3 style="margin:0" id="vipTitle">👑 VIP</h3>
+      <div class="muted" id="vipStatus"></div>
+      <ul id="vipPerks"></ul>
+      <div class="plans" id="vipPlans"></div>
+    </div>
+    <div class="box">
+      <h3 data-t>💱 Алмазды ойын ақшасына айырбастау</h3>
+      <div class="muted" id="exRate"></div>
+      <div class="row"><input class="smallfield" id="exInput" type="number" inputmode="numeric" min="1" placeholder="💎"><button class="btn ghost" id="exBtn" style="min-width:110px"></button></div>
+    </div>
+    <button class="btn ghost" id="shopBack" data-t>Артқа</button>
   </div>
 </div>
 
@@ -511,7 +582,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
   const haptic = (t) => { try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred(t || 'light'); } catch (e) {} };
   const notifyH = (t) => { try { tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(t); } catch (e) {} };
   const $ = id => document.getElementById(id);
-  const screens = ['menu', 'lobby', 'topScreen', 'resultScreen', 'profileScreen', 'settingsScreen', 'adminScreen'];
+  const screens = ['menu', 'lobby', 'topScreen', 'resultScreen', 'profileScreen', 'settingsScreen', 'adminScreen', 'shopScreen'];
   function showScreen(id) { screens.forEach(s => $(s).classList.toggle('hidden', s !== id)); }
   function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2700); }
   const store = {
@@ -573,6 +644,20 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     'Әлі ойнаған жоқсыз': 'Вы ещё не играли', '{0} ойыншы · {1} ₸': '{0} игрока · {1} ₸',
     'Ойыншылар': 'Игроки', 'Онлайн': 'Онлайн', 'Бөлмелер': 'Комнаты', 'Ойнап жатыр': 'Играют', 'Барлық ойын': 'Всего игр',
     '24 сағатта': 'За 24 часа', 'Жалпы ақша': 'Всего денег', 'Табылмады': 'Не найдено', 'Сақталды: {0} → {1} ₸': 'Сохранено: {0} → {1} ₸',
+    '💎 Дүкен': '💎 Магазин', '💎 Дүкен · {0} 💎': '💎 Магазин · {0} 💎', 'Сіздің алмазыңыз': 'Ваши алмазы', '⭐ Алмаз сатып алу (Telegram Stars)': '⭐ Купить алмазы (Telegram Stars)',
+    '💱 Алмазды ойын ақшасына айырбастау': '💱 Обменять алмазы на игровые деньги', '1 💎 = {0} ₸': '1 💎 = {0} ₸', 'Айырбастау': 'Обменять', '{0} ₸ аласыз': 'Получите {0} ₸',
+    'Ойын ақшасы: {0} ₸': 'Игровые деньги: {0} ₸', '+{0}% бонус': '+{0}% бонус', 'VIP белсенді: {0} дейін': 'VIP активен до {0}', 'VIP жоқ': 'VIP нет',
+    '{0} күн — {1} 💎': '{0} дн. — {1} 💎', '👑 Аватарда алтын жиек пен белгі': '👑 Золотая рамка и значок', '🎁 Күнделікті бонус ×{0}': '🎁 Ежедневный бонус ×{0}',
+    '🆘 Ақша таусылғанда көмек ×{0}': '🆘 Помощь при нуле ×{0}', '🃏 VIP карта сырттары мен үстел': '🃏 VIP-рубашки и стол', '😎 VIP смайликтер': '😎 VIP-смайлики',
+    'Төлем тек Telegram ішінде жұмыс істейді': 'Оплата работает только внутри Telegram', '✅ Төлем сәтті! Алмаз түседі…': '✅ Оплата прошла! Алмазы зачисляются…',
+    'Төлем тоқтатылды': 'Оплата отменена', '💎 +{0} алмаз түсті!': '💎 +{0} алмазов зачислено!', '👑 VIP қосылды: +{0} күн!': '👑 VIP активирован: +{0} дней!', '💱 +{0} ₸ айырбасталды': '💱 +{0} ₸ обменяно',
+    'Бұл тек VIP үшін 👑': 'Только для VIP 👑', 'Алмаз жетпейді': 'Не хватает алмазов', 'Бұл смайлик тек VIP үшін 👑': 'Этот смайлик только для VIP 👑',
+    'Төлем әзірге қосылмаған': 'Оплата пока не подключена', 'Төлем сілтемесін жасау мүмкін болмады': 'Не удалось создать ссылку на оплату',
+    '🎙 Рация': '🎙 Рация', '🎙 Сөйлеп жатырсыз…': '🎙 Вы говорите…', 'Микрофонға рұқсат беріңіз': 'Разрешите доступ к микрофону', 'Микрофон бұл құрылғыда жұмыс істемейді': 'Микрофон не работает на этом устройстве',
+    '🔇 Дауыс өшірілді': '🔇 Звук рации выключен', '🔊 Дауыс қосылды': '🔊 Звук рации включён',
+    'Ойыншылар': 'Игроки', '⭐ Төлемдер': '⭐ Платежи', 'Төлем әлі жоқ': 'Платежей пока нет', 'Қайтару': 'Вернуть', 'қайтарылды': 'возвращён',
+    'Stars-ты қайтарасыз ба? Алмаз ойыншыдан алынады.': 'Вернуть Stars? Алмазы будут списаны у игрока.', 'Telegram қайтаруды қабылдамады': 'Telegram не принял возврат',
+    'Төлем табылмады немесе қайтарылған': 'Платёж не найден или уже возвращён',
     '💬 Чат': '💬 Чат', 'Хабар жазыңыз…': 'Напишите сообщение…', 'Әзірге хабар жоқ. Бірінші болып жазыңыз!': 'Сообщений пока нет. Напишите первым!',
     'Сәлем!': 'Привет!', 'Тағы бір ойын?': 'Ещё одну?', 'Рахмет, жақсы ойын!': 'Спасибо, хорошая игра!', 'Күте тұрыңдар': 'Подождите',
     'Жылдамырақ!': 'Быстрее!', 'Жақсы жүріс!': 'Хороший ход!', 'Сәттілік!': 'Удачи!', 'Алдадың!': 'Жулик!',
@@ -609,13 +694,16 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
   }
 
   // ====================== ТАҚЫРЫП ======================
-  const BACKS = ['red', 'blue', 'green', 'black', 'gold', 'ornament'];
-  const FELTS = { green: '#1d7a4f', blue: '#1f5d9a', red: '#8f2430', purple: '#5b2f8f', black: '#3a3f45' };
+  const BACKS = ['red', 'blue', 'green', 'black', 'gold', 'ornament', 'vipgold', 'vipdiamond'];
+  const FELTS = { green: '#1d7a4f', blue: '#1f5d9a', red: '#8f2430', purple: '#5b2f8f', black: '#3a3f45', royal: '#6b1530' };
+  const VIP_ONLY = new Set(['vipgold', 'vipdiamond', 'royal']);
   let backStyle = store.get('durakBack', 'red'), feltStyle = store.get('durakFelt', 'green');
+  let vipNow = () => false; // кейін анықталады
   function applyTheme() {
     const b = document.body;
-    BACKS.forEach(x => b.classList.toggle('back-' + x, x === backStyle && x !== 'red'));
-    Object.keys(FELTS).forEach(x => b.classList.toggle('felt-' + x, x === feltStyle && x !== 'green'));
+    const bs = VIP_ONLY.has(backStyle) && !vipNow() ? 'red' : backStyle, fs = VIP_ONLY.has(feltStyle) && !vipNow() ? 'green' : feltStyle;
+    BACKS.forEach(x => b.classList.toggle('back-' + x, x === bs && x !== 'red'));
+    Object.keys(FELTS).forEach(x => b.classList.toggle('felt-' + x, x === fs && x !== 'green'));
     const c2 = getComputedStyle(b).getPropertyValue('--felt-2').trim(), c3 = getComputedStyle(b).getPropertyValue('--felt-3').trim();
     try { tg && tg.setHeaderColor && tg.setHeaderColor(c2); tg && tg.setBackgroundColor && tg.setBackgroundColor(c3); } catch (e) {}
   }
@@ -688,7 +776,8 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
   let deadline = null;      // таймер аяқталатын уақыт (performance.now)
   let turnMs = 30000;
   let selTarget = null;     // таңдалған үстел картасы (қорғаныс үшін)
-  let me = { coins: null, guest: true, name: myName, stats: null, bets: [50, 100, 200, 500, 1000], turns: [15, 30, 60], daily: false, admin: false, dailyAmount: 100, refBonus: 300 };
+  let me = { coins: null, guest: true, name: myName, stats: null, bets: [50, 100, 200, 500, 1000], turns: [15, 30, 60], daily: false, admin: false, dailyAmount: 100, refBonus: 300, diamonds: 0, vipUntil: 0, shop: null };
+  vipNow = () => Number(me.vipUntil || 0) > Date.now();
 
   // ---------- Аватар ----------
   function avatarInner(name, key, photo) {
@@ -742,6 +831,12 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     $('dailyBtn').textContent = t('🎁 Күнделікті бонусты алу: +{0} ₸', me.dailyAmount);
     $('refBtn').textContent = t('📨 Досты шақыру (+{0} ₸)', me.refBonus);
     $('adminBtn').classList.toggle('hidden', !me.admin);
+    $('shopBtn').textContent = t('💎 Дүкен · {0} 💎', me.diamonds || 0);
+    $('shopBtn').classList.toggle('hidden', !!me.guest && wsReady);
+    $('myAvatar').classList.toggle('vip', vipNow());
+    $('myName').classList.toggle('vipname', vipNow());
+    $('lobbyMicBtn').textContent = Voice.talking ? t('🎙 Сөйлеп жатырсыз…') : t('🎙 Рация');
+    applyTheme();
   }
   function roomTags(r) {
     const tags = [[r.bet + ' ₸', 'gold'], [t(r.transfer ? 'перевод' : 'подкидной'), '']];
@@ -790,13 +885,15 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
   }
   const send = (m, quiet) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); else if (!quiet) toast(t('Серверге қосылуда, сәл күтіңіз…')); };
 
-  const BONUS_TEXT = { daily: '🎁 Күнделікті бонус: +{0} ₸', rescue: '🆘 Ақшаңыз таусылды — көмек: +{0} ₸', ref: '🎉 Шақыру бойынша келдіңіз: +{0} ₸!', refby: '🎉 {1} сіздің шақыруыңызбен келді: +{0} ₸!' };
+  const BONUS_TEXT = { diamonds: '💎 +{0} алмаз түсті!', vip: '👑 VIP қосылды: +{0} күн!', exchange: '💱 +{0} ₸ айырбасталды', daily: '🎁 Күнделікті бонус: +{0} ₸', rescue: '🆘 Ақшаңыз таусылды — көмек: +{0} ₸', ref: '🎉 Шақыру бойынша келдіңіз: +{0} ₸!', refby: '🎉 {1} сіздің шақыруыңызбен келді: +{0} ₸!' };
   function onServer(m) {
     if (m.t === 'me') {
       Object.assign(me, m); if (m.bets) me.bets = m.bets;
       renderMenu(); updateCoins();
+      if (!$('shopScreen').classList.contains('hidden')) renderShop();
     } else if (m.t === 'bonus') {
-      me.coins = m.coins; renderMenu(); updateCoins();
+      if (m.coins != null) me.coins = m.coins;
+      renderMenu(); updateCoins(); if (!$('shopScreen').classList.contains('hidden')) renderShop();
       toast(t(BONUS_TEXT[m.kind] || '+{0} ₸', m.amount, m.name || '')); Sound.play('coin'); notifyH('success');
     } else if (m.t === 'joined') {
       if (!room || room.code !== m.code) { chatMsgs = (m.chat || []).slice(); unread = 0; updateUnread(); }
@@ -804,6 +901,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     } else if (m.t === 'chat') {
       onChat(m);
     } else if (m.t === 'left') {
+      Voice.stop();
       closeChat(); chatMsgs = []; unread = 0; updateUnread();
       room = null; mode = null; V = null; $('game').classList.add('hidden'); showScreen('menu');
     } else if (m.t === 'error') {
@@ -816,7 +914,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
       const list = $('topList'); list.innerHTML = '';
       document.querySelectorAll('#topTabs button').forEach(b => b.classList.toggle('on', b.dataset.scope === m.scope));
       if (!m.list.length) list.innerHTML = `<div class="muted" style="text-align:center">${t('Әзірге бос')}</div>`;
-      m.list.forEach((p, i) => list.appendChild(prow(p.name + (p.id === me.id ? ' (' + t('сіз') + ')' : ''), p.id || p.name, `${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'}`, `${p.coins} ₸`, '', p.photo)));
+      m.list.forEach((p, i) => list.appendChild(prow(p.name + (p.id === me.id ? ' (' + t('сіз') + ')' : ''), p.id || p.name, `${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'}`, `${p.coins} ₸`, '', p.photo, Number(p.vip_until) > Date.now())));
       showScreen('topScreen');
     } else if (m.t === 'profile') {
       renderProfile(m.data);
@@ -828,11 +926,29 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
       renderAdminList(m.list);
     } else if (m.t === 'admin_done') {
       const row = document.querySelector(`.arow[data-id="${m.id}"]`);
-      if (row) row.querySelector('.c').textContent = m.coins + ' ₸';
-      toast(t('Сақталды: {0} → {1} ₸', row ? row.dataset.name : m.id, m.coins)); Sound.play('coin');
-      if (m.id === me.id) { me.coins = m.coins; renderMenu(); updateCoins(); }
+      if (m.diamonds != null) {
+        if (row) row.querySelector('.cd').textContent = m.diamonds + ' 💎';
+        toast(t('Сақталды: {0} → {1} ₸', row ? row.dataset.name : m.id, m.diamonds).replace('₸', '💎'));
+      } else {
+        if (row) row.querySelector('.c').textContent = m.coins + ' ₸';
+        toast(t('Сақталды: {0} → {1} ₸', row ? row.dataset.name : m.id, m.coins));
+        if (m.id === me.id) { me.coins = m.coins; renderMenu(); updateCoins(); }
+      }
+      Sound.play('coin');
     } else if (m.t === 'emote') {
       showEmote(m.seat, m.i);
+    } else if (m.t === 'invoice') {
+      if (!tg || !tg.openInvoice) { toast(t('Төлем тек Telegram ішінде жұмыс істейді')); return; }
+      tg.openInvoice(m.link, st => {
+        if (st === 'paid') { toast(t('✅ Төлем сәтті! Алмаз түседі…')); Sound.play('coin'); notifyH('success'); }
+        else if (st === 'failed' || st === 'cancelled') toast(t('Төлем тоқтатылды'));
+      });
+    } else if (m.t === 'vc') {
+      Voice.play(m.seat, m.d, m.r);
+    } else if (m.t === 'vc_state') {
+      Voice.setSpeaking(m.seat, m.on);
+    } else if (m.t === 'admin_payments') {
+      renderPayments(m.list || []);
     } else if (m.t === 'state') {
       if (mode !== 'online') mode = 'online';
       const prevGame = V;
@@ -863,7 +979,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     const tg2 = $('lobbyTags'); tg2.innerHTML = ''; tg2.appendChild(roomTags(room)); tg2.firstChild.style.justifyContent = 'center';
     $('lobbyInfo').textContent = t('{0} / {1} ойыншы · ставка {2} ₸', room.players.length, room.max, room.bet);
     const list = $('lobbyList'); list.innerHTML = '';
-    room.players.forEach((p, i) => list.appendChild(prow(p.name + (i === mySeat ? ' (' + t('сіз') + ')' : ''), p.id, p.id === room.host ? '👑' : '', p.online ? (p.coins != null ? p.coins + ' ₸' : '') : t('офлайн'), '', p.photo)));
+    room.players.forEach((p, i) => list.appendChild(prow(p.name + (i === mySeat ? ' (' + t('сіз') + ')' : ''), p.id, p.id === room.host ? '🏠' : '', p.online ? (p.coins != null ? p.coins + ' ₸' : '') : t('офлайн'), '', p.photo, p.vip)));
     for (let i = room.players.length; i < room.max; i++) { const d = document.createElement('div'); d.className = 'p'; d.innerHTML = `<span class="muted">${t('Бос орын…')}</span>`; list.appendChild(d); }
     const host = room.host === me.id;
     $('startBtn').classList.toggle('hidden', !host);
@@ -872,9 +988,9 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
       ? t(room.players.length < 2 ? 'Кемінде 2 ойыншы керек' : 'Бөлме толса, ойын өзі басталады')
       : t('Бөлме иесі бастағанша күтіңіз…');
   }
-  function prow(name, key, pre, right, cls, photo) {
+  function prow(name, key, pre, right, cls, photo, vip) {
     const d = document.createElement('div'); d.className = 'p';
-    d.innerHTML = `<div class="avatar"></div><div class="nm"></div><div class="delta ${cls}"></div>`;
+    d.innerHTML = `<div class="avatar${vip ? ' vip' : ''}"></div><div class="nm${vip ? ' vipname' : ''}"></div><div class="delta ${cls}"></div>`;
     d.querySelector('.avatar').appendChild(avatarInner(name, key, photo));
     d.querySelector('.nm').textContent = (pre ? pre + ' ' : '') + name;
     d.querySelector('.delta').textContent = right || '';
@@ -933,10 +1049,15 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     const bs = $('backSw'); bs.innerHTML = '';
     BACKS.forEach(x => {
       const d = document.createElement('div'); d.className = 'sw' + (x === backStyle ? ' on' : '');
-      const prev = backStyle; backStyle = x; applyTheme();
+      const prev = backStyle; backStyle = x; const vn = vipNow; vipNow = () => true; applyTheme(); vipNow = vn;
       d.style.background = getComputedStyle(document.body).getPropertyValue('--back'); d.style.borderColor = getComputedStyle(document.body).getPropertyValue('--back-edge');
       backStyle = prev;
-      d.onclick = () => { backStyle = x; store.set('durakBack', x); applyTheme(); renderSettings(); Sound.play('deal'); };
+      d.onclick = () => {
+        if (VIP_ONLY.has(x) && !vipNow()) { toast(t('Бұл тек VIP үшін 👑')); return; }
+        backStyle = x; store.set('durakBack', x); applyTheme(); renderSettings(); Sound.play('deal');
+      };
+      if (VIP_ONLY.has(x) && !vipNow()) d.innerHTML = '<span class="lock">🔒</span>';
+      else if (VIP_ONLY.has(x)) d.innerHTML = '<span class="lock" style="background:none;font-size:14px;align-items:start;padding-top:2px">👑</span>';
       bs.appendChild(d);
     });
     applyTheme();
@@ -944,7 +1065,11 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     Object.entries(FELTS).forEach(([x, c]) => {
       const d = document.createElement('div'); d.className = 'sw round' + (x === feltStyle ? ' on' : '');
       d.style.background = `radial-gradient(circle at 40% 35%, ${c}, #000 140%)`;
-      d.onclick = () => { feltStyle = x; store.set('durakFelt', x); applyTheme(); renderSettings(); Sound.play('click'); };
+      d.onclick = () => {
+        if (VIP_ONLY.has(x) && !vipNow()) { toast(t('Бұл тек VIP үшін 👑')); return; }
+        feltStyle = x; store.set('durakFelt', x); applyTheme(); renderSettings(); Sound.play('click');
+      };
+      if (VIP_ONLY.has(x)) d.innerHTML = vipNow() ? '<span class="lock" style="background:none;font-size:14px">👑</span>' : '<span class="lock">🔒</span>';
       fs.appendChild(d);
     });
     showScreen('settingsScreen');
@@ -957,15 +1082,39 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     list.forEach(p => {
       const r = document.createElement('div'); r.className = 'arow'; r.dataset.id = p.tg_id; r.dataset.name = p.name;
       r.innerHTML = `<div class="top"><div class="avatar" style="width:32px;height:32px;font-size:13px;padding:2px"></div><div class="nm"></div><div class="c"></div></div>
-        <div class="sub"></div><div class="ctl"><input type="number" inputmode="numeric" value="500"><button class="m">－</button><button>＋</button></div>`;
+        <div class="sub"></div><div class="ctl"><input type="number" inputmode="numeric" value="500"><button class="m">－</button><button>＋</button></div>
+        <div class="top"><div class="nm" style="font-weight:600;font-size:12px">💎</div><div class="c cd dia"></div></div>
+        <div class="ctl dctl"><input type="number" inputmode="numeric" value="50"><button class="m">－</button><button>＋</button></div>`;
       r.querySelector('.avatar').appendChild(avatarInner(p.name, p.tg_id, p.photo));
       r.querySelector('.nm').textContent = p.name;
       r.querySelector('.c').textContent = p.coins + ' ₸';
       r.querySelector('.sub').textContent = (p.username ? '@' + p.username + ' · ' : '') + 'id ' + p.tg_id + ' · ' + t('Ойын') + ' ' + p.games + ' · ' + t('Жеңіс') + ' ' + p.wins;
-      const inp = r.querySelector('input');
+      const inp = r.querySelector('.ctl input');
       const go = sign => { const v = Math.abs(Math.trunc(Number(inp.value))); if (!v) return toast(t('Соманы дұрыс жазыңыз')); send({ t: 'admin_coins', id: p.tg_id, delta: sign * v }); };
-      r.querySelector('button.m').onclick = () => go(-1);
-      r.querySelector('button:not(.m)').onclick = () => go(1);
+      const ctls = r.querySelectorAll('.ctl');
+      ctls[0].querySelector('button.m').onclick = () => go(-1);
+      ctls[0].querySelector('button:not(.m)').onclick = () => go(1);
+      r.querySelector('.cd').textContent = (p.diamonds || 0) + ' 💎' + (Number(p.vip_until) > Date.now() ? ' · 👑 VIP' : '');
+      const dinp = ctls[1].querySelector('input');
+      const godia = sign => { const v = Math.abs(Math.trunc(Number(dinp.value))); if (!v) return toast(t('Соманы дұрыс жазыңыз')); send({ t: 'admin_diamonds', id: p.tg_id, delta: sign * v }); };
+      ctls[1].querySelector('button.m').onclick = () => godia(-1);
+      ctls[1].querySelector('button:not(.m)').onclick = () => godia(1);
+      el.appendChild(r);
+    });
+  }
+  function renderPayments(list) {
+    const el = $('aPays'); el.innerHTML = '';
+    if (!list.length) el.innerHTML = `<div class="muted" style="text-align:center">${t('Төлем әлі жоқ')}</div>`;
+    list.forEach(p => {
+      const r = document.createElement('div'); r.className = 'payrow';
+      r.innerHTML = '<div class="inf"><b></b><span class="muted"></span></div>';
+      r.querySelector('b').textContent = `${p.name || p.tg_id} · ${p.stars} ⭐ → ${p.diamonds} 💎`;
+      r.querySelector('span').textContent = new Date(p.at).toLocaleString(lang === 'ru' ? 'ru-RU' : 'kk-KZ') + (p.refunded ? ' · ' + t('қайтарылды') : '');
+      if (!p.refunded) {
+        const b = document.createElement('button'); b.textContent = t('Қайтару');
+        b.onclick = () => { if (window.confirm(t('Stars-ты қайтарасыз ба? Алмаз ойыншыдан алынады.'))) send({ t: 'admin_refund', charge: p.charge_id }); };
+        r.appendChild(b);
+      }
       el.appendChild(r);
     });
   }
@@ -978,10 +1127,10 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     const list = $('chatList'); list.innerHTML = '';
     if (!chatMsgs.length) list.innerHTML = `<div class="chatempty">${t('Әзірге хабар жоқ. Бірінші болып жазыңыз!')}</div>`;
     chatMsgs.forEach(m => {
-      const d = document.createElement('div'); d.className = 'msg' + (m.id === me.id ? ' mine' : '');
+      const d = document.createElement('div'); d.className = 'msg' + (m.id === me.id ? ' mine' : '') + (m.vip ? ' vip' : '');
       const [c1] = colorFor(m.id);
       d.innerHTML = '<div class="who"></div><span class="tx"></span><span class="tm"></span>';
-      d.querySelector('.who').textContent = m.id === me.id ? '' : m.name; d.querySelector('.who').style.color = c1;
+      d.querySelector('.who').textContent = m.id === me.id ? '' : (m.vip ? '👑 ' : '') + m.name; d.querySelector('.who').style.color = c1;
       if (m.id === me.id) d.querySelector('.who').remove();
       d.querySelector('.tx').textContent = m.text;
       d.querySelector('.tm').textContent = new Date(m.at).toTimeString().slice(0, 5);
@@ -1009,14 +1158,140 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     }
   }
 
+  // ---------- Дүкен ----------
+  function renderShop() {
+    const sh = me.shop || { packs: [], vip: [], rate: 100, dailyMult: 3, rescueMult: 2 };
+    $('shopDia').textContent = (me.diamonds || 0) + ' 💎';
+    $('shopCoins').textContent = t('Ойын ақшасы: {0} ₸', me.coins != null ? me.coins : 0);
+    const pk = $('packs'); pk.innerHTML = '';
+    sh.packs.forEach(p => {
+      const d = document.createElement('div'); d.className = 'pack';
+      const bonus = Math.round((p.diamonds / p.stars - 1) * 100);
+      d.innerHTML = `<div class="d dia"></div><div class="s"></div>` + (bonus > 0 ? `<div class="bonus"></div>` : '');
+      d.querySelector('.d').textContent = p.diamonds + ' 💎';
+      d.querySelector('.s').textContent = p.stars + ' ⭐';
+      if (bonus > 0) d.querySelector('.bonus').textContent = t('+{0}% бонус', bonus);
+      d.onclick = () => { if (me.guest) return toast(t('Ойнау үшін ботты Telegram ішінен ашыңыз')); Sound.play('click'); send({ t: 'buy', pack: p.id, lang }); };
+      pk.appendChild(d);
+    });
+    $('vipStatus').innerHTML = vipNow() ? '<span class="viptag">VIP</span> ' + t('VIP белсенді: {0} дейін', new Date(me.vipUntil).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'kk-KZ')) : t('VIP жоқ');
+    $('vipPerks').innerHTML = '';
+    [t('👑 Аватарда алтын жиек пен белгі'), t('🎁 Күнделікті бонус ×{0}', sh.dailyMult), t('🆘 Ақша таусылғанда көмек ×{0}', sh.rescueMult), t('🃏 VIP карта сырттары мен үстел'), t('😎 VIP смайликтер')]
+      .forEach(x => { const li = document.createElement('li'); li.textContent = x; $('vipPerks').appendChild(li); });
+    const pl = $('vipPlans'); pl.innerHTML = '';
+    sh.vip.forEach(v => {
+      const b = document.createElement('button'); b.className = 'btn'; b.textContent = t('{0} күн — {1} 💎', v.days, v.cost);
+      b.onclick = () => { if ((me.diamonds || 0) < v.cost) { toast(t('Алмаз жетпейді')); return; } send({ t: 'vip_buy', plan: v.id }); };
+      pl.appendChild(b);
+    });
+    $('exRate').textContent = t('1 💎 = {0} ₸', sh.rate);
+    $('exBtn').textContent = t('Айырбастау');
+  }
+  function openShop() { renderShop(); showScreen('shopScreen'); }
+
+  // ---------- Рация: тікелей дауыс (16 кГц, μ-law, WebSocket арқылы) ----------
+  const Voice = (() => {
+    const RATE = 16000;
+    let stream = null, actx = null, proc = null, src = null, buf = [], bufLen = 0, playCtx = null, muted = store.get('durakMute', false);
+    const nextAt = {}, speaking = new Map(), api = { talking: false, speaking: new Set() };
+    // μ-law кодтау/декодтау
+    function encMu(x) {
+      let s = Math.max(-1, Math.min(1, x)) * 32767 | 0; const sign = s < 0 ? 0x80 : 0; if (sign) s = -s;
+      s = Math.min(s + 132, 32635); let e = 7; for (let m = 0x4000; (s & m) === 0 && e > 0; e--, m >>= 1);
+      return ~(sign | (e << 4) | ((s >> (e + 3)) & 0x0f)) & 0xff;
+    }
+    const DEC = new Float32Array(256);
+    for (let i = 0; i < 256; i++) { const u = ~i & 0xff, sign = u & 0x80, e = (u >> 4) & 7, m = u & 0x0f; let s = ((m << 3) + 132) << e; s -= 132; DEC[i] = (sign ? -s : s) / 32768; }
+    function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+    function flush() {
+      if (!bufLen) return;
+      const out = new Uint8Array(bufLen); let o = 0;
+      for (const b of buf) { out.set(b, o); o += b.length; }
+      buf = []; bufLen = 0;
+      send({ t: 'vc', d: b64(out), r: RATE }, true);
+    }
+    let pos = 0;
+    function onAudio(e) {
+      const inp = e.inputBuffer.getChannelData(0), ratio = actx.sampleRate / RATE;
+      const out = new Uint8Array(Math.floor((inp.length - pos) / ratio) + 1); let n = 0;
+      for (; pos < inp.length; pos += ratio) out[n++] = encMu(inp[pos | 0]);
+      pos -= inp.length;
+      buf.push(out.subarray(0, n)); bufLen += n;
+      if (bufLen >= RATE / 8) flush(); // ~125 мс сайын
+    }
+    async function start() {
+      if (api.talking) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast(t('Микрофон бұл құрылғыда жұмыс істемейді')); return; }
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
+      catch (e) { toast(t('Микрофонға рұқсат беріңіз')); return; }
+      actx = new (window.AudioContext || window.webkitAudioContext)();
+      src = actx.createMediaStreamSource(stream);
+      proc = actx.createScriptProcessor(2048, 1, 1);
+      proc.onaudioprocess = onAudio;
+      const mute = actx.createGain(); mute.gain.value = 0;
+      src.connect(proc); proc.connect(mute); mute.connect(actx.destination);
+      pos = 0; api.talking = true; send({ t: 'vc_state', on: true }, true);
+      haptic('medium'); ui();
+    }
+    function stop() {
+      if (!api.talking) return;
+      flush();
+      try { proc.disconnect(); src.disconnect(); } catch (e) {}
+      try { stream.getTracks().forEach(tr => tr.stop()); } catch (e) {}
+      try { actx.close(); } catch (e) {}
+      stream = actx = proc = src = null; api.talking = false;
+      send({ t: 'vc_state', on: false }, true); ui();
+    }
+    function ensurePlay() {
+      if (!playCtx) { try { playCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+      if (playCtx.state === 'suspended') playCtx.resume().catch(() => {});
+      return playCtx;
+    }
+    document.addEventListener('pointerdown', ensurePlay, { once: true });
+    function play(seat, d, rate) {
+      setSpeaking(seat, true, true);
+      if (muted) return;
+      const c = ensurePlay(); if (!c) return;
+      const bin = atob(d), n = bin.length, ab = c.createBuffer(1, n, rate || RATE), ch = ab.getChannelData(0);
+      for (let i = 0; i < n; i++) ch[i] = DEC[bin.charCodeAt(i)];
+      const s = c.createBufferSource(); s.buffer = ab; s.connect(c.destination);
+      const now = c.currentTime;
+      let at = nextAt[seat] || 0;
+      if (at < now + 0.05) at = now + 0.15;        // кешігу буфері
+      if (at > now + 1.2) at = now + 0.15;         // тым артта қалса — қуып жету
+      s.start(at); nextAt[seat] = at + ab.duration;
+    }
+    function setSpeaking(seat, on, auto) {
+      clearTimeout(speaking.get(seat));
+      if (on) { api.speaking.add(seat); speaking.set(seat, setTimeout(() => setSpeaking(seat, false), auto ? 700 : 60000)); }
+      else api.speaking.delete(seat);
+      document.querySelectorAll(`.seat[data-seat="${seat}"] .avatar`).forEach(a => a.classList.toggle('talking', on));
+    }
+    function ui() {
+      $('micBtn').classList.toggle('on', api.talking);
+      $('spkBtn').textContent = muted ? '🔇' : '🔊';
+      $('spkBtn').classList.toggle('muted', muted);
+      $('lobbyMicBtn').textContent = api.talking ? t('🎙 Сөйлеп жатырсыз…') : t('🎙 Рация');
+      $('lobbyMicBtn').classList.toggle('danger', api.talking);
+      $('meLabel').dataset.talk = api.talking ? '1' : '';
+    }
+    api.toggle = () => (api.talking ? stop() : start());
+    api.stop = stop; api.play = play; api.setSpeaking = setSpeaking; api.ui = ui;
+    api.toggleMute = () => { muted = !muted; store.set('durakMute', muted); toast(t(muted ? '🔇 Дауыс өшірілді' : '🔊 Дауыс қосылды')); ui(); };
+    return api;
+  })();
+
   // ---------- Смайликтер ----------
-  const EMOTES = ['😂', '😎', '😡', '😭', '👍', '🔥', '🤔', '😱', 'Жылдамырақ!', 'Жақсы жүріс!', 'Сәттілік!', 'Алдадың!'];
+  const EMOTES = ['😂', '😎', '😡', '😭', '👍', '🔥', '🤔', '😱', 'Жылдамырақ!', 'Жақсы жүріс!', 'Сәттілік!', 'Алдадың!', '👑', '💎', '🤑', '😈'];
   function buildEmotes() {
     const pop = $('emoPop'); pop.innerHTML = '';
     EMOTES.forEach((e, i) => {
-      const b = document.createElement('button'); const txt = e.length > 3;
-      b.className = txt ? 'txt' : ''; b.textContent = txt ? t(e) : e;
-      b.onclick = () => { send({ t: 'emote', i }); pop.classList.add('hidden'); };
+      const b = document.createElement('button'); const txt = e.length > 3, vipE = i >= 12;
+      b.className = (txt ? 'txt' : '') + (vipE ? ' vipe' : '') + (vipE && !vipNow() ? ' locked' : ''); b.textContent = txt ? t(e) : e;
+      b.onclick = () => {
+        if (vipE && !vipNow()) { toast(t('Бұл тек VIP үшін 👑')); return; }
+        send({ t: 'emote', i }); pop.classList.add('hidden');
+      };
       pop.appendChild(b);
     });
   }
@@ -1224,6 +1499,9 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
       el.innerHTML = `<div class="avatar" data-ring="${i}"></div>
         <div class="badges"></div><div class="name"></div><div class="mini-fan"></div><div class="chip"></div>` + (offline ? '<div class="offline-dot"></div>' : '');
       el.querySelector('.avatar').appendChild(avatarInner(nm, ids[i] || i, photos[i]));
+      const rp = room && room.players[i];
+      if (rp && rp.vip) { el.querySelector('.avatar').classList.add('vip'); el.querySelector('.name').classList.add('vipname'); }
+      if (Voice.speaking.has(i)) el.querySelector('.avatar').classList.add('talking');
       const oldSeat = document.querySelector(`.seat[data-seat="${i}"] .bubble`);
       if (oldSeat) el.appendChild(oldSeat);
       el.querySelector('.name').textContent = nm;
@@ -1498,7 +1776,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     order.forEach((i, pos) => {
       const delta = result && result.deltas ? result.deltas[i] : null;
       const right = delta ? (delta > 0 ? '+' : '') + delta + ' ₸' : (i === o.durak ? t('дурак') : '');
-      list.appendChild(prow(names[i] || '?', ids[i] || i, i === o.durak ? '🃏' : ['🥇', '🥈', '🥉', '4.', '5.'][pos] || '', right, delta > 0 ? 'plus' : delta < 0 ? 'minus' : (i === o.durak ? 'minus' : ''), photos[i]));
+      list.appendChild(prow(names[i] || '?', ids[i] || i, i === o.durak ? '🃏' : ['🥇', '🥈', '🥉', '4.', '5.'][pos] || '', right, delta > 0 ? 'plus' : delta < 0 ? 'minus' : (i === o.durak ? 'minus' : ''), photos[i], room && room.players[i] && room.players[i].vip));
     });
     const host = room && room.host === me.id;
     $('againBtn').classList.toggle('hidden', !host);
@@ -1517,6 +1795,18 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
   };
   $('betInput').onkeydown = e => { if (e.key === 'Enter') $('betOk').onclick(); };
   $('catchBtn').onclick = () => act({ type: 'catch' });
+  $('shopBtn').onclick = openShop;
+  $('shopBack').onclick = () => showScreen('menu');
+  $('exInput').oninput = () => { const v = Math.trunc(Number($('exInput').value)) || 0; $('exBtn').textContent = v > 0 ? t('{0} ₸ аласыз', v * ((me.shop && me.shop.rate) || 100)) : t('Айырбастау'); };
+  $('exBtn').onclick = () => { const v = Math.trunc(Number($('exInput').value)); if (!(v > 0)) return toast(t('Соманы дұрыс жазыңыз')); if (v > (me.diamonds || 0)) return toast(t('Алмаз жетпейді')); send({ t: 'exchange', diamonds: v }); $('exInput').value = ''; $('exInput').oninput(); };
+  $('micBtn').onclick = $('lobbyMicBtn').onclick = () => Voice.toggle();
+  $('spkBtn').onclick = () => Voice.toggleMute();
+  document.querySelectorAll('#aTabs button').forEach(b => { b.onclick = () => {
+    document.querySelectorAll('#aTabs button').forEach(x => x.classList.toggle('on', x === b));
+    const pays = b.dataset.tab === 'pays';
+    $('aPays').classList.toggle('hidden', !pays); $('aPlayersBox').style.display = pays ? 'none' : 'flex';
+    if (pays) send({ t: 'admin_payments' });
+  }; });
   $('chatBtn').onclick = $('lobbyChatBtn').onclick = () => (chatOpen ? closeChat() : openChat());
   $('chatClose').onclick = closeChat;
   $('chatForm').onsubmit = e => {
@@ -1546,14 +1836,14 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
   $('topBack').onclick = () => showScreen('menu');
   $('inviteBtn').onclick = invite;
   $('startBtn').onclick = () => send({ t: 'start' });
-  $('leaveBtn').onclick = () => { send({ t: 'leave' }); room = null; mode = null; closeChat(); chatMsgs = []; showScreen('menu'); };
+  $('leaveBtn').onclick = () => { Voice.stop(); send({ t: 'leave' }); room = null; mode = null; closeChat(); chatMsgs = []; showScreen('menu'); };
   $('againBtn').onclick = () => send({ t: 'start' });
   function toMenu() {
     if (mode === 'online' && room) {
       if (V && !V.over && !confirmLeave()) return;
       send({ t: 'leave' }); room = null;
     }
-    mode = null; V = null; deadline = null; selCard = null; prevClosing = null; closeChat(); chatMsgs = []; unread = 0; updateUnread();
+    mode = null; V = null; deadline = null; selCard = null; prevClosing = null; closeChat(); Voice.stop(); chatMsgs = []; unread = 0; updateUnread();
     $('game').classList.add('hidden'); showScreen('menu'); renderMenu(); send({ t: 'rooms' }, true);
   }
   function confirmLeave() { return window.confirm ? window.confirm(t('Ойын жүріп жатыр. Шығасыз ба? Таймер сіздің орныңызға өзі жүреді.')) : true; }
@@ -1568,8 +1858,11 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
   const startParam = String((tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('room') || '');
   let startRef = '';
   { const m = startParam.match(/^ref(\d+)$/i); if (m) startRef = m[1]; }
+  { const q = new URLSearchParams(location.search).get('ref'); if (q && /^\d+$/.test(q)) startRef = q; }
+  if (new URLSearchParams(location.search).get('shop')) setTimeout(openShop, 600);
   { const m = startParam.match(/^([A-Za-z0-9]{5})(?:_(\d+))?$/); if (m) { pendingJoin = m[1].toUpperCase(); if (m[2]) startRef = m[2]; } }
   renderMenu();
+  Voice.ui();
   showScreen('menu');
   connect();
 })();
