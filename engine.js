@@ -1,4 +1,4 @@
-// Ойын ережелері: браузерде де, серверде де бірдей жұмыс істейді.
+// Переводной дурак, 2–6 ойыншы. Браузер мен сервер бірдей қолданады.
 (function (root) {
   const SUITS = ['♠', '♥', '♦', '♣'];
 
@@ -10,147 +10,236 @@
     return a;
   }
 
-  const sameCard = (a, b) => a && b && a.s === b.s && a.r === b.r;
+  const key = c => c.s + c.r;
+  const same = (a, b) => a && b && a.s === b.s && a.r === b.r;
   const beatsT = (trump, a, d) => (d.s === a.s && d.r > a.r) || (d.s === trump && a.s !== trump);
   const value = (trump, c) => c.r + (c.s === trump ? 100 : 0);
   const sortHand = (trump, h) => h.sort((a, b) => value(trump, a) - value(trump, b) || SUITS.indexOf(a.s) - SUITS.indexOf(b.s));
-  const unbeatenOf = table => table.filter(p => !p.d).length;
-  const ranksOf = table => new Set(table.flatMap(p => (p.d ? [p.a.r, p.d.r] : [p.a.r])));
-  // Карта лақтыруға бола ма (кім қорғанатынына қарамастан, тек оның карта санын білу жеткілікті)
+  const unbeatenOf = t => t.filter(p => !p.d).length;
+  const ranksOf = t => new Set(t.flatMap(p => (p.d ? [p.a.r, p.d.r] : [p.a.r])));
+
+  // Лақтыруға бола ма: үстел шегі, қорғанушының карта саны, мән сәйкестігі
   function canAddT(table, defenderCount, card) {
     if (table.length >= 6) return false;
     if (unbeatenOf(table) >= defenderCount) return false;
     return table.length === 0 || ranksOf(table).has(card.r);
   }
+  // Перевод: әлі ештеңе жабылмаған, бәрі бір мәнде, келесі қорғанушыда карта жеткілікті
+  function canTransferT(table, card, nextDefCount) {
+    if (!table.length || table.some(p => p.d)) return false;
+    if (table[0].a.r !== card.r) return false;
+    return table.length + 1 <= Math.min(6, nextDefCount);
+  }
 
-  function createGame() {
+  function createGame(n) {
+    n = Math.max(2, Math.min(6, n | 0));
     const deck = [];
     for (const s of SUITS) for (let r = 6; r <= 14; r++) deck.push({ s, r });
     shuffle(deck);
     const g = {
-      deck, trumpCard: deck[0], trump: deck[0].s,
-      hands: [[], []], table: [], attacker: 0, taking: false, over: null,
-      last: { type: 'start' }
+      n, deck, trumpCard: deck[0], trump: deck[0].s,
+      hands: Array.from({ length: n }, () => []),
+      table: [], attacker: 0, defender: 1, taking: false, passed: [],
+      out: [], over: null, last: { type: 'start' }, seq: 0
     };
-    draw(g, 0); draw(g, 1);
-    const low = h => Math.min(...h.filter(c => c.s === g.trump).map(c => c.r), 99);
-    g.attacker = low(g.hands[1]) < low(g.hands[0]) ? 1 : 0;
-    g.last = { type: 'start', seat: g.attacker };
+    for (let s = 0; s < n; s++) draw(g, s);
+    // Ең кіші козыры бар ойыншы бастайды
+    let best = 99, who = 0;
+    g.hands.forEach((h, s) => h.forEach(c => { if (c.s === g.trump && c.r < best) { best = c.r; who = s; } }));
+    g.attacker = who; g.defender = nextActive(g, who);
+    g.last = { type: 'start', seat: who };
     return g;
   }
 
-  function draw(g, seat) {
-    const h = g.hands[seat];
+  function draw(g, s) {
+    const h = g.hands[s];
     while (h.length < 6 && g.deck.length) h.push(g.deck.pop());
     sortHand(g.trump, h);
   }
+  const isActive = (g, s) => !g.out.includes(s) && (g.hands[s].length > 0 || g.deck.length > 0);
+  function nextActive(g, s) {
+    for (let i = 1; i <= g.n; i++) { const t = (s + i) % g.n; if (isActive(g, t)) return t; }
+    return s;
+  }
+  const throwers = g => { const r = []; for (let s = 0; s < g.n; s++) if (s !== g.defender && isActive(g, s)) r.push(s); return r; };
+  const canThrowAny = (g, s) => g.table.length > 0 && g.hands[s].some(c => canAddT(g.table, g.hands[g.defender].length, c));
+  const hasPassed = (g, s) => g.passed.includes(s) || !canThrowAny(g, s);
 
-  function endRound(g, took) {
-    const att = g.attacker, def = 1 - att;
-    const cards = g.table.flatMap(p => (p.d ? [p.a, p.d] : [p.a]));
-    g.table = []; g.taking = false;
-    if (took) { g.hands[def].push(...cards); sortHand(g.trump, g.hands[def]); }
-    draw(g, att); draw(g, def);
-    if (!took) g.attacker = def;
-    g.last = { type: took ? 'took' : 'bito', seat: took ? def : att };
-    if (!g.deck.length) {
-      const e0 = !g.hands[0].length, e1 = !g.hands[1].length;
-      if (e0 && e1) g.over = { winner: -1 };
-      else if (e0) g.over = { winner: 0 };
-      else if (e1) g.over = { winner: 1 };
-    }
+  function tableChanged(g) { g.passed = []; g.seq++; }
+
+  function maybeEndRound(g) {
+    if (!g.table.length) return;
+    const allPassed = throwers(g).every(s => hasPassed(g, s));
+    if (!allPassed) return;
+    if (g.taking) endRound(g, true);
+    else if (!unbeatenOf(g.table)) endRound(g, false);
   }
 
-  // action: {type:'card', card:{s,r}, target?} | {type:'bito'} | {type:'take'}
-  // Қате болса мәтін қайтарады, дұрыс болса null.
+  function endRound(g, took) {
+    const att = g.attacker, def = g.defender;
+    const cards = g.table.flatMap(p => (p.d ? [p.a, p.d] : [p.a]));
+    g.table = []; g.taking = false; g.passed = [];
+    if (took) { g.hands[def].push(...cards); sortHand(g.trump, g.hands[def]); }
+    // Карта алу реті: шабуылдаушы, қалғандары сағат тілімен, қорғанушы соңында
+    for (let i = 0; i < g.n; i++) { const s = (att + i) % g.n; if (s !== def) draw(g, s); }
+    draw(g, def);
+    if (!g.deck.length) for (let i = 0; i < g.n; i++) {
+      const s = (att + i) % g.n;
+      if (!g.hands[s].length && !g.out.includes(s)) g.out.push(s);
+    }
+    g.last = { type: took ? 'took' : 'bito', seat: took ? def : att };
+    g.seq++;
+    const alive = []; for (let s = 0; s < g.n; s++) if (isActive(g, s)) alive.push(s);
+    if (alive.length <= 1) { g.over = { durak: alive.length ? alive[0] : -1, order: g.out.slice() }; return; }
+    // Алса — келесі ойыншы жүреді, бито болса — қорғанушының өзі
+    g.attacker = took ? nextActive(g, def) : (isActive(g, def) ? def : nextActive(g, def));
+    g.defender = nextActive(g, g.attacker);
+  }
+
+  // action: {type:'card', card, target?} | {type:'transfer', card} | {type:'take'} | {type:'pass'}
   function apply(g, seat, action) {
     if (g.over) return 'Ойын аяқталды';
-    const att = g.attacker, def = 1 - att;
-    const hand = g.hands[seat];
-    if (action.type === 'card') {
-      const idx = hand.findIndex(c => sameCard(c, action.card));
+    if (!isActive(g, seat)) return 'Сіз ойыннан шықтыңыз';
+    const hand = g.hands[seat], def = g.defender;
+    const idx = action.card ? hand.findIndex(c => same(c, action.card)) : -1;
+    if (action.type === 'card' || action.type === 'transfer') {
       if (idx < 0) return 'Ондай карта жоқ';
-      const card = hand[idx];
-      if (seat === att) {
-        if (!canAddT(g.table, g.hands[def].length, card)) return 'Бұл картаны жүруге болмайды';
-        hand.splice(idx, 1);
-        g.table.push({ a: card, d: null });
-        g.last = { type: 'attack', seat };
-        return null;
-      }
-      if (g.taking) return 'Сіз алып жатырсыз';
-      let t = Number.isInteger(action.target) ? action.target : -1;
-      if (t < 0 || !g.table[t] || g.table[t].d) t = g.table.findIndex(p => !p.d);
-      if (t < 0) return 'Жабатын карта жоқ';
-      if (!beatsT(g.trump, g.table[t].a, card)) return 'Бұл картамен жабуға болмайды';
+    }
+    const card = idx >= 0 ? hand[idx] : null;
+
+    if (action.type === 'transfer') {
+      if (seat !== def || g.taking) return 'Перевод жасауға болмайды';
+      const nd = nextActive(g, def);
+      if (nd === def || !canTransferT(g.table, card, g.hands[nd].length)) return 'Перевод жасауға болмайды';
       hand.splice(idx, 1);
-      g.table[t].d = card;
-      g.last = { type: 'beat', seat };
+      g.table.push({ a: card, d: null, by: seat });
+      g.attacker = def; g.defender = nd;
+      g.last = { type: 'transfer', seat };
+      tableChanged(g);
       return null;
     }
-    if (action.type === 'bito') {
-      if (seat !== att) return 'Қазір сіздің жүрісіңіз емес';
-      if (g.taking) { endRound(g, true); return null; }
-      if (g.table.length && !unbeatenOf(g.table)) { endRound(g, false); return null; }
-      return 'Әлі бито емес';
+    if (action.type === 'card') {
+      if (seat === def) {
+        if (g.taking) return 'Сіз алып жатырсыз';
+        let t = Number.isInteger(action.target) ? action.target : -1;
+        if (t < 0 || !g.table[t] || g.table[t].d) t = g.table.findIndex(p => !p.d);
+        if (t < 0) return 'Жабатын карта жоқ';
+        if (!beatsT(g.trump, g.table[t].a, card)) return 'Бұл картамен жабуға болмайды';
+        hand.splice(idx, 1);
+        g.table[t].d = card;
+        g.last = { type: 'beat', seat };
+        tableChanged(g);
+        maybeEndRound(g);
+        return null;
+      }
+      if (!g.table.length && seat !== g.attacker) return 'Алдымен шабуылдаушы жүреді';
+      if (!canAddT(g.table, g.hands[def].length, card)) return 'Бұл картаны жүруге болмайды';
+      hand.splice(idx, 1);
+      g.table.push({ a: card, d: null, by: seat });
+      g.last = { type: g.table.length === 1 ? 'attack' : 'throw', seat };
+      tableChanged(g);
+      maybeEndRound(g);
+      return null;
     }
     if (action.type === 'take') {
       if (seat !== def || g.taking || !unbeatenOf(g.table)) return 'Қазір алуға болмайды';
-      g.taking = true;
+      g.taking = true; g.passed = []; g.seq++;
       g.last = { type: 'take', seat };
+      maybeEndRound(g);
+      return null;
+    }
+    if (action.type === 'pass') {
+      if (seat === def || !g.table.length) return 'Қазір бито айтуға болмайды';
+      if (!g.passed.includes(seat)) g.passed.push(seat);
+      g.seq++;
+      maybeEndRound(g);
       return null;
     }
     return 'Белгісіз әрекет';
   }
 
-  // Ойыншыға көрінетін бөлік (қарсыластың карталары жасырын)
+  // Кім әрекет етуі керек (таймер үшін): 'attack' | 'defend' | 'throw'
+  function pending(g) {
+    if (g.over) return null;
+    if (!g.table.length) return { phase: 'attack', seats: [g.attacker] };
+    if (!g.taking && unbeatenOf(g.table)) return { phase: 'defend', seats: [g.defender] };
+    return { phase: 'throw', seats: throwers(g).filter(s => !hasPassed(g, s)) };
+  }
+
+  // Уақыт біткенде орындалатын әрекет
+  function timeout(g) {
+    const p = pending(g);
+    if (!p) return;
+    if (p.phase === 'attack') {
+      const h = g.hands[g.attacker];
+      const c = h.filter(x => x.s !== g.trump)[0] || h[0];
+      if (c) apply(g, g.attacker, { type: 'card', card: c });
+    } else if (p.phase === 'defend') {
+      apply(g, g.defender, { type: 'take' });
+    } else {
+      for (const s of p.seats) apply(g, s, { type: 'pass' });
+    }
+  }
+
   function view(g, seat) {
+    const players = [];
+    for (let s = 0; s < g.n; s++) players.push({
+      seat: s, count: g.hands[s].length, out: g.out.includes(s) || !isActive(g, s),
+      attacker: s === g.attacker, defender: s === g.defender,
+      passed: g.table.length > 0 && s !== g.defender && g.passed.includes(s)
+    });
+    const p = pending(g);
     return {
-      me: seat,
-      hand: g.hands[seat].slice(),
-      oppCount: g.hands[1 - seat].length,
-      deckCount: g.deck.length,
-      trumpCard: g.deck.length ? g.trumpCard : null,
-      trump: g.trump,
-      table: g.table.map(p => ({ a: p.a, d: p.d })),
-      iAttack: g.attacker === seat,
-      taking: g.taking,
-      over: g.over ? { result: g.over.winner === -1 ? 'draw' : g.over.winner === seat ? 'win' : 'lose' } : null,
-      last: g.last ? { type: g.last.type, mine: g.last.seat === seat } : null
+      me: seat, n: g.n, players,
+      hand: seat >= 0 ? g.hands[seat].slice() : [],
+      deckCount: g.deck.length, trumpCard: g.deck.length ? g.trumpCard : null, trump: g.trump,
+      table: g.table.map(x => ({ a: x.a, d: x.d, by: x.by })),
+      attacker: g.attacker, defender: g.defender, taking: g.taking,
+      nextDefCount: nextActive(g, g.defender) === g.defender ? 0 : g.hands[nextActive(g, g.defender)].length,
+      pending: p, seq: g.seq,
+      over: g.over ? { durak: g.over.durak, order: g.over.order } : null,
+      last: g.last
     };
   }
 
-  // Компьютердің келесі әрекеті (немесе null — күтеді)
+  // ---------- Компьютер ----------
   function botAction(g, seat) {
-    if (g.over) return null;
+    if (g.over || !isActive(g, seat)) return null;
     const h = g.hands[seat], trump = g.trump, left = g.deck.length;
-    if (g.attacker === seat) {
-      if (!g.table.length) {
-        if (!h.length) return { type: 'bito' };
-        const nonTrump = h.filter(c => c.s !== trump);
-        return { type: 'card', card: (nonTrump.length ? nonTrump : h)[0] };
+    if (seat === g.defender) {
+      if (g.taking || !unbeatenOf(g.table)) return null;
+      // Перевод: арзан карта болса
+      const nd = nextActive(g, seat);
+      const tr = nd === seat ? [] : h.filter(c => c.s !== trump && canTransferT(g.table, c, g.hands[nd].length));
+      if (tr.length && (left > 0 || h.length > 2)) return { type: 'transfer', card: tr[0] };
+      const pool = h.slice();
+      let first = null;
+      for (let i = 0; i < g.table.length; i++) {
+        const p = g.table[i];
+        if (p.d) continue;
+        const c = pool.filter(x => beatsT(trump, p.a, x)).sort((x, y) => value(trump, x) - value(trump, y))[0];
+        if (!c) return { type: 'take' };
+        if (c.s === trump && p.a.s !== trump && left > 10 && c.r >= 13 && p.a.r < 10) return { type: 'take' };
+        pool.splice(pool.indexOf(c), 1);
+        if (!first) first = { type: 'card', card: c, target: i };
       }
-      if (unbeatenOf(g.table) && !g.taking) return null;
-      const opts = h.filter(c => canAddT(g.table, g.hands[1 - seat].length, c) && (left === 0 || (c.s !== trump && c.r < 12)));
-      if (opts.length) return { type: 'card', card: opts[0] };
-      return { type: 'bito' };
+      return first;
     }
-    if (g.taking || !unbeatenOf(g.table)) return null;
-    const pool = h.slice();
-    let first = null;
-    for (let i = 0; i < g.table.length; i++) {
-      const p = g.table[i];
-      if (p.d) continue;
-      const c = pool.filter(x => beatsT(trump, p.a, x)).sort((x, y) => value(trump, x) - value(trump, y))[0];
-      if (!c) return { type: 'take' };
-      if (c.s === trump && p.a.s !== trump && left > 10 && c.r >= 13 && g.table.length === 1 && p.a.r < 10) return { type: 'take' };
-      pool.splice(pool.indexOf(c), 1);
-      if (!first) first = { type: 'card', card: c, target: i };
+    if (!g.table.length) {
+      if (seat !== g.attacker) return null;
+      const nonTrump = h.filter(c => c.s !== trump);
+      // Колода біткенде кездейсоқ таңдайды — ойын шексіз қайталанбас үшін
+      if (!left) return { type: 'card', card: h[Math.floor(Math.random() * h.length)] };
+      return { type: 'card', card: (nonTrump.length ? nonTrump : h)[0] };
     }
-    return first;
+    if (hasPassed(g, seat)) return null;
+    if (unbeatenOf(g.table) && !g.taking) return null; // қорғанушыны күтеді
+    const opts = h.filter(c => canAddT(g.table, g.hands[g.defender].length, c) && (left === 0 || (c.s !== trump && c.r < 12)));
+    if (opts.length) return { type: 'card', card: opts[0] };
+    return { type: 'pass' };
   }
 
-  const api = { SUITS, createGame, apply, view, botAction, beatsT, canAddT, unbeatenOf };
+  const api = { SUITS, key, createGame, apply, view, botAction, timeout, pending, beatsT, canAddT, canTransferT, unbeatenOf, isActive };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Durak = api;
 })(typeof window !== 'undefined' ? window : globalThis);

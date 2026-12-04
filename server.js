@@ -1,43 +1,65 @@
-// Дурак онлайн-сервері. Сыртқы кітапханасыз, тек Node.js (18+).
-// Іске қосу: node server.js   (порт: PORT айнымалысы немесе 3000)
+// Дурак онлайн-сервері: 2–6 ойыншы, переводной, ставка, таймер, MySQL.
+// Айнымалылар: PORT, DATABASE_URL (mysql://...), BOT_TOKEN, TURN_SECONDS
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const Durak = require('./engine.js');
+const createStore = require('./storage.js');
 
 const PORT = process.env.PORT || 3000;
-const PUBLIC = __dirname;
-const ALLOWED = new Set(['/index.html', '/engine.js']);
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const BOT_TOKEN = process.env.BOT_TOKEN || '';
+const TURN_MS = (Number(process.env.TURN_SECONDS) || 30) * 1000;
+const BETS = [0, 50, 100, 200, 500];
+const store = createStore();
 
 // ---------- статикалық файлдар ----------
+const FILES = { '/index.html': 'text/html; charset=utf-8', '/engine.js': 'application/javascript; charset=utf-8' };
 const server = http.createServer((req, res) => {
-  let p = decodeURIComponent((req.url || '/').split('?')[0]);
+  let p = (req.url || '/').split('?')[0];
   if (p === '/') p = '/index.html';
   if (p === '/health') { res.writeHead(200); res.end('ok'); return; }
-  if (!ALLOWED.has(p)) { res.writeHead(404); res.end('Not found'); return; }
-  const file = path.join(PUBLIC, p);
-  fs.readFile(file, (err, data) => {
-    if (err) { res.writeHead(404); res.end('Not found'); return; }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+  if (!FILES[p]) { res.writeHead(404); res.end('Not found'); return; }
+  fs.readFile(path.join(__dirname, p), (err, data) => {
+    if (err) { res.writeHead(500); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': FILES[p], 'Cache-Control': 'no-cache' });
     res.end(data);
   });
 });
 
+// ---------- Telegram initData тексеру ----------
+function verifyInitData(initData) {
+  try {
+    const params = new URLSearchParams(initData || '');
+    const userRaw = params.get('user');
+    if (!userRaw) return null;
+    const u = JSON.parse(userRaw);
+    if (BOT_TOKEN) {
+      const hash = params.get('hash');
+      params.delete('hash');
+      const dcs = [...params.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => k + '=' + v).join('\n');
+      const secret = crypto.createHmac('sha256', 'WebAppData').update(BOT_TOKEN).digest();
+      const calc = crypto.createHmac('sha256', secret).update(dcs).digest('hex');
+      if (!hash || calc.length !== hash.length || !crypto.timingSafeEqual(Buffer.from(calc), Buffer.from(hash))) return null;
+      const age = Date.now() / 1000 - Number(params.get('auth_date') || 0);
+      if (age > 7 * 86400) return null;
+    }
+    const name = [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.username || 'Ойыншы';
+    return { id: Number(u.id), name: name.slice(0, 40), username: u.username || null, guest: false };
+  } catch (e) { return null; }
+}
+
 // ---------- минималды WebSocket ----------
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-
 server.on('upgrade', (req, socket) => {
   const key = req.headers['sec-websocket-key'];
   if (!key || !(req.url || '').startsWith('/ws')) { socket.destroy(); return; }
   const accept = crypto.createHash('sha1').update(key + GUID).digest('base64');
   socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
   socket.setNoDelay(true);
-  const conn = { socket, alive: true, room: null, seat: -1, closed: false };
-  let buf = Buffer.alloc(0);
-  let frag = null;
-
+  const conn = { socket, alive: true, closed: false, user: null, room: null };
+  conns.add(conn);
+  let buf = Buffer.alloc(0), frag = null;
   socket.on('data', chunk => {
     buf = Buffer.concat([buf, chunk]);
     while (buf.length >= 2) {
@@ -63,7 +85,7 @@ server.on('upgrade', (req, socket) => {
         if (!fin) continue;
         const text = frag.toString('utf8'); frag = null;
         let msg; try { msg = JSON.parse(text); } catch (e) { continue; }
-        onMessage(conn, msg);
+        Promise.resolve(onMessage(conn, msg)).catch(e => { console.error('handler', e); send(conn, { t: 'error', msg: 'Сервер қатесі' }); });
       }
     }
   });
@@ -71,6 +93,7 @@ server.on('upgrade', (req, socket) => {
   socket.on('error', () => close(conn));
 });
 
+const conns = new Set();
 function sendFrame(conn, first, payload) {
   if (conn.closed) return;
   const len = payload.length;
@@ -84,20 +107,22 @@ const send = (conn, obj) => conn && sendFrame(conn, 0x81, Buffer.from(JSON.strin
 
 function close(conn) {
   if (conn.closed) return;
-  conn.closed = true;
+  conn.closed = true; conns.delete(conn);
   try { conn.socket.destroy(); } catch (e) {}
   const room = conn.room && rooms.get(conn.room);
-  if (room && room.conns[conn.seat] === conn) {
-    room.conns[conn.seat] = null;
-    send(room.conns[1 - conn.seat], { t: 'peer', online: false });
-    room.touched = Date.now();
-  }
+  if (!room) return;
+  const seat = room.seats.find(s => s.conn === conn);
+  if (!seat) return;
+  seat.conn = null;
+  if (!room.game) room.seats = room.seats.filter(s => s !== seat); // ойын басталмаса — орынды босатады
+  if (!room.seats.length) { clearTimeout(room.timer); rooms.delete(room.code); return; }
+  if (room.host === seat.user.id && !room.seats.includes(seat)) room.host = room.seats[0].user.id;
+  if (!room.seats.some(s => s.conn)) room.touched = Date.now();
+  broadcast(room);
 }
 
-// Прокси байланысты үзіп тастамас үшін әр 25 секундта ping
 setInterval(() => {
-  for (const room of rooms.values()) for (const c of room.conns) {
-    if (!c) continue;
+  for (const c of conns) {
     if (!c.alive) { close(c); continue; }
     c.alive = false; sendFrame(c, 0x89, Buffer.alloc(0));
   }
@@ -111,85 +136,206 @@ function newCode() {
   do { c = Array.from({ length: 5 }, () => ALPH[crypto.randomInt(ALPH.length)]).join(''); } while (rooms.has(c));
   return c;
 }
+const needCoins = room => room.bet * (room.max - 1);
+
+async function balanceOf(user) {
+  if (user.guest) return null;
+  const p = await store.getPlayer(user.id);
+  return p ? p.coins : null;
+}
+
+function roomInfo(room) {
+  return {
+    code: room.code, max: room.max, bet: room.bet, host: room.host,
+    players: room.seats.map(s => ({ id: s.user.id, name: s.user.name, online: !!s.conn, coins: s.coins }))
+  };
+}
 
 function broadcast(room) {
-  for (let s = 0; s < 2; s++) {
-    const c = room.conns[s];
-    if (!c) continue;
-    send(c, {
-      t: 'state',
-      view: room.game ? Durak.view(room.game, s) : null,
-      names: [room.names[s], room.names[1 - s]],
-      peerOnline: !!room.conns[1 - s],
-      code: room.code,
-      score: [room.score[s], room.score[1 - s]]
+  const info = roomInfo(room);
+  const timeLeft = room.deadline ? Math.max(0, room.deadline - Date.now()) : null;
+  room.seats.forEach((s, i) => {
+    if (!s.conn) return;
+    send(s.conn, {
+      t: 'state', room: info, seat: i,
+      view: room.game ? Durak.view(room.game, i) : null,
+      timeLeft, turnMs: TURN_MS, result: room.result || null
     });
+  });
+}
+
+function schedule(room) {
+  clearTimeout(room.timer);
+  room.deadline = null;
+  const g = room.game;
+  if (!g || g.over) return;
+  const seq = g.seq;
+  room.deadline = Date.now() + TURN_MS;
+  room.timer = setTimeout(() => {
+    if (room.game !== g || g.over || g.seq !== seq) return;
+    Durak.timeout(g);
+    afterChange(room);
+  }, TURN_MS + 200);
+}
+
+function afterChange(room) {
+  const g = room.game;
+  if (g && g.over && !g.settled) {
+    g.settled = true;
+    finishGame(room).catch(e => console.error('settle', e));
   }
+  schedule(room);
+  broadcast(room);
 }
 
-function seatInto(room, seat, conn, name) {
-  const old = room.conns[seat];
-  if (old && old !== conn) { old.room = null; close(old); }
-  room.conns[seat] = conn;
-  conn.room = room.code; conn.seat = seat;
-  if (name) room.names[seat] = String(name).slice(0, 32);
-  room.touched = Date.now();
-  send(conn, { t: 'joined', code: room.code, seat, token: room.tokens[seat] });
-  send(room.conns[1 - seat], { t: 'peer', online: true });
+async function finishGame(room) {
+  const g = room.game;
+  const durakSeat = g.over.durak;
+  const ids = room.seats.filter(s => !s.user.guest).map(s => s.user.id);
+  const durakId = durakSeat >= 0 ? room.seats[durakSeat].user.id : null;
+  const before = {};
+  room.seats.forEach(s => { before[s.user.id] = s.coins; });
+  let after = {};
+  if (ids.length) after = await store.settle({ room: room.code, bet: room.bet, ids, durakId });
+  room.result = {
+    durak: durakSeat,
+    deltas: room.seats.map(s => (after[s.user.id] != null && before[s.user.id] != null ? after[s.user.id] - before[s.user.id] : 0))
+  };
+  room.seats.forEach(s => { if (after[s.user.id] != null) { s.coins = after[s.user.id]; if (s.conn) send(s.conn, { t: 'me', coins: s.coins }); } });
+  broadcast(room);
 }
 
-function onMessage(conn, msg) {
+function startGame(room) {
+  room.game = Durak.createGame(room.seats.length);
+  room.result = null;
+  afterChange(room);
+}
+
+async function onMessage(conn, msg) {
+  if (msg.t === 'hello') {
+    let user = verifyInitData(msg.initData);
+    if (!user) {
+      const gid = String(msg.guestId || '').replace(/[^a-z0-9]/gi, '').slice(0, 16) || crypto.randomBytes(6).toString('hex');
+      user = { id: 'g' + gid, name: String(msg.name || 'Қонақ').slice(0, 24), guest: true };
+    }
+    conn.user = user;
+    let coins = null, stats = null;
+    if (!user.guest) {
+      try { const p = await store.upsertPlayer(user); coins = p.coins; stats = { games: p.games, wins: p.wins, losses: p.losses }; }
+      catch (e) { console.error('db', e.message); }
+    }
+    send(conn, { t: 'me', id: user.id, name: user.name, guest: user.guest, coins, stats, bets: BETS });
+    return;
+  }
+  if (!conn.user) { send(conn, { t: 'error', msg: 'Алдымен кіріңіз' }); return; }
+  const user = conn.user;
+
+  if (msg.t === 'top') {
+    try { send(conn, { t: 'top', list: await store.top(10) }); } catch (e) { send(conn, { t: 'top', list: [] }); }
+    return;
+  }
+
   if (msg.t === 'create') {
+    const max = Math.max(2, Math.min(6, msg.max | 0));
+    const bet = BETS.includes(msg.bet | 0) ? (msg.bet | 0) : 0;
+    if (bet > 0 && user.guest) { send(conn, { t: 'error', msg: 'Ставкамен ойнау үшін ботты Telegram ішінен ашыңыз' }); return; }
+    const coins = await balanceOf(user);
+    if (bet > 0 && (coins == null || coins < bet * (max - 1))) { send(conn, { t: 'error', msg: `Балансыңыз жетпейді: кемінде ${bet * (max - 1)} ₸ керек` }); return; }
+    leaveRoom(conn);
     const code = newCode();
-    const room = {
-      code, conns: [null, null], names: ['Ойыншы 1', 'Ойыншы 2'],
-      tokens: [crypto.randomUUID(), crypto.randomUUID()], game: null, score: [0, 0], touched: Date.now()
-    };
+    const room = { code, max, bet, host: user.id, seats: [], game: null, result: null, touched: Date.now() };
     rooms.set(code, room);
-    seatInto(room, 0, conn, msg.name);
+    room.seats.push({ user, conn, coins });
+    conn.room = code;
+    send(conn, { t: 'joined', code });
     broadcast(room);
     return;
   }
+
   if (msg.t === 'join') {
     const room = rooms.get(String(msg.code || '').toUpperCase().trim());
     if (!room) { send(conn, { t: 'error', msg: 'Мұндай бөлме табылмады' }); return; }
-    // Токен сәйкес келсе — өз орнына қайта қосылады, әйтпесе бос орынға отырады
-    let seat = msg.token ? room.tokens.indexOf(msg.token) : -1;
-    if (seat < 0) seat = !room.conns[1] ? 1 : !room.conns[0] ? 0 : -1;
-    if (seat < 0) { send(conn, { t: 'error', msg: 'Бөлме толы' }); return; }
-    seatInto(room, seat, conn, msg.name);
-    if (!room.game && room.conns[0] && room.conns[1]) room.game = Durak.createGame();
-    broadcast(room);
+    const mine = room.seats.find(s => s.user.id === user.id);
+    if (mine) {
+      if (mine.conn && mine.conn !== conn) { mine.conn.room = null; send(mine.conn, { t: 'error', msg: 'Басқа құрылғыдан кірдіңіз' }); }
+      leaveRoom(conn, room.code);
+      mine.conn = conn; mine.user = user; conn.room = room.code;
+      send(conn, { t: 'joined', code: room.code });
+      broadcast(room);
+      return;
+    }
+    if (room.game && !room.game.over) { send(conn, { t: 'error', msg: 'Ойын басталып кетті' }); return; }
+    if (room.seats.length >= room.max) { send(conn, { t: 'error', msg: 'Бөлме толы' }); return; }
+    if (room.bet > 0 && user.guest) { send(conn, { t: 'error', msg: 'Ставкамен ойнау үшін ботты Telegram ішінен ашыңыз' }); return; }
+    const coins = await balanceOf(user);
+    if (room.bet > 0 && (coins == null || coins < needCoins(room))) { send(conn, { t: 'error', msg: `Балансыңыз жетпейді: кемінде ${needCoins(room)} ₸ керек` }); return; }
+    leaveRoom(conn, room.code);
+    room.seats.push({ user, conn, coins });
+    conn.room = room.code;
+    send(conn, { t: 'joined', code: room.code });
+    if (!room.game && room.seats.length === room.max) startGame(room);
+    else broadcast(room);
     return;
   }
+
   const room = conn.room && rooms.get(conn.room);
   if (!room) return;
-  if (msg.t === 'restart') {
-    if (room.game && !room.game.over) return;
-    if (!room.conns[0] || !room.conns[1]) return;
-    room.game = Durak.createGame();
-    broadcast(room);
+  const seatIdx = room.seats.findIndex(s => s.conn === conn);
+  if (seatIdx < 0) return;
+
+  if (msg.t === 'leave') { leaveRoom(conn); send(conn, { t: 'left' }); return; }
+
+  if (msg.t === 'start') {
+    if (room.host !== user.id || (room.game && !room.game.over)) return;
+    // Желіде жоқтарды шығарып, қайта бастау
+    room.seats = room.seats.filter(s => s.conn);
+    if (room.seats.length < 2) { send(conn, { t: 'error', msg: 'Кемінде 2 ойыншы керек' }); return; }
+    if (room.bet > 0) {
+      for (const s of room.seats) {
+        const c = await balanceOf(s.user);
+        s.coins = c;
+        if (c == null || c < room.bet * (room.seats.length - 1)) { send(conn, { t: 'error', msg: `${s.user.name}: балансы жетпейді` }); broadcast(room); return; }
+      }
+    }
+    startGame(room);
     return;
   }
+
   if (msg.t === 'action' && room.game) {
-    const err = Durak.apply(room.game, conn.seat, msg.action || {});
+    const err = Durak.apply(room.game, seatIdx, msg.action || {});
     if (err) { send(conn, { t: 'error', msg: err }); return; }
-    if (room.game.over && !room.game.counted) {
-      room.game.counted = true;
-      const w = room.game.over.winner;
-      if (w >= 0) room.score[w]++;
-    }
     room.touched = Date.now();
-    broadcast(room);
+    afterChange(room);
   }
 }
 
-// Ескі бөлмелерді тазалау (2 сағат әрекетсіз)
+function leaveRoom(conn, exceptCode) {
+  const code = conn.room;
+  if (!code || code === exceptCode) return;
+  conn.room = null;
+  const room = rooms.get(code);
+  if (!room) return;
+  const seat = room.seats.find(s => s.conn === conn);
+  if (!seat) return;
+  if (room.game && !room.game.over) seat.conn = null; // ойын жүріп жатса — орны қалады, таймер жүреді
+  else room.seats = room.seats.filter(s => s !== seat);
+  if (room.host === conn.user.id && room.seats.length) {
+    const next = room.seats.find(s => s.conn) || room.seats[0];
+    room.host = next.user.id;
+  }
+  if (!room.seats.length) { clearTimeout(room.timer); rooms.delete(code); return; }
+  broadcast(room);
+}
+
+// Ескі бөлмелерді тазалау
 setInterval(() => {
   const now = Date.now();
   for (const [code, room] of rooms) {
-    if (!room.conns[0] && !room.conns[1] && now - room.touched > 2 * 3600e3) rooms.delete(code);
+    if (!room.seats.some(s => s.conn) && now - room.touched > 30 * 60e3) { clearTimeout(room.timer); rooms.delete(code); }
   }
-}, 600e3);
+}, 60e3);
 
-server.listen(PORT, () => console.log('Дурак сервері іске қосылды: http://localhost:' + PORT));
+store.init()
+  .then(() => console.log('Деректер қоры дайын:', store.kind))
+  .catch(e => console.error('Деректер қорына қосылу қатесі:', e.message))
+  .finally(() => server.listen(PORT, () => console.log('Дурак сервері іске қосылды: http://localhost:' + PORT, BOT_TOKEN ? '(Telegram тексеру қосулы)' : '(BOT_TOKEN жоқ — тексерусіз)')));
