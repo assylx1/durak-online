@@ -577,8 +577,6 @@
     <div class="emoji" id="resEmoji"></div>
     <h2 id="resTitle"></h2>
     <div class="plist" id="resList"></div>
-    <button class="btn" id="againBtn" data-t>Тағы ойнау</button>
-    <div class="muted" style="text-align:center" id="againHint"></div>
     <button class="btn ghost" id="resMenu" data-t>Мәзір</button>
   </div>
 </div>
@@ -1842,9 +1840,6 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
       const right = (delta ? (delta > 0 ? '+' : '') + delta + ' ₸' : (i === o.durak ? t('дурак') : '')) + (vipR && delta ? ' 👑' : '');
       list.appendChild(prow(names[i] || '?', ids[i] || i, i === o.durak ? '🃏' : ['🥇', '🥈', '🥉', '4.', '5.'][pos] || '', right, delta > 0 ? 'plus' : delta < 0 ? 'minus' : (i === o.durak ? 'minus' : ''), photos[i], room && room.players[i] && room.players[i].vip));
     });
-    const host = room && room.host === me.id;
-    $('againBtn').classList.toggle('hidden', !host);
-    $('againHint').textContent = host ? '' : t('Бөлме иесі жаңа ойынды бастайды…');
     showScreen('resultScreen');
   }
 
@@ -1901,7 +1896,6 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
   $('inviteBtn').onclick = invite;
   $('startBtn').onclick = () => send({ t: 'start' });
   $('leaveBtn').onclick = () => { Voice.stop(); send({ t: 'leave' }); room = null; mode = null; closeChat(); chatMsgs = []; showScreen('menu'); };
-  $('againBtn').onclick = () => send({ t: 'start' });
   function toMenu() {
     if (mode === 'online' && room) {
       if (V && !V.over && !confirmLeave()) return;

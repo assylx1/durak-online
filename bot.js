@@ -297,7 +297,7 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
         chat_id: room.group.chatId, message_id: room.group.msgId, parse_mode: 'HTML',
         text: t.groupLobby(hooks.lobbyInfo(room), room.group.creator.name),
         link_preview_options: { is_disabled: true },
-        reply_markup: { inline_keyboard: [[{ text: room.game && room.game.over ? t.again : t.join, url: appLink(room.code) }]] }
+        reply_markup: { inline_keyboard: room.game && room.game.over ? [] : [[{ text: t.join, url: appLink(room.code) }]] }
       });
     }, 1200));
   }
@@ -309,8 +309,7 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
     const ru = room.group.lang === 'ru';
     const text = `🏁 <b>${ru ? 'Игра окончена' : 'Ойын аяқталды'}!</b> · <code>${room.code}</code>\n` +
       (info.durak ? `🃏 ${ru ? 'Дурак' : 'Дурак'}: <b>${esc(info.durak)}</b>\n` : '') + (info.winners ? `🏆 ${esc(info.winners)}` : '');
-    send(room.group.chatId, text, { reply_parameters: room.group.msgId ? { message_id: room.group.msgId, allow_sending_without_reply: true } : undefined,
-      reply_markup: { inline_keyboard: [[{ text: t.again, url: appLink(room.code) }]] } });
+    send(room.group.chatId, text, { reply_parameters: room.group.msgId ? { message_id: room.group.msgId, allow_sending_without_reply: true } : undefined });
   }
 
   return { enabled: true, path, secret, handle, setup, createInvoiceLink, refund, updateLobby, announce, get username() { return me.username; } };
