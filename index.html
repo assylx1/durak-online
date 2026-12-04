@@ -24,7 +24,20 @@
     --card-w: 60px;
     --card-h: 86px;
     --radius: 14px;
+    --back: repeating-linear-gradient(45deg, #b8322f 0 5px, #9a2522 5px 10px);
+    --back-edge: #fff;
   }
+  /* Үстел түстері */
+  body.felt-blue   { --felt-1: #1f5d9a; --felt-2: #123a66; --felt-3: #0b2544; }
+  body.felt-red    { --felt-1: #8f2430; --felt-2: #5a1520; --felt-3: #3a0d14; }
+  body.felt-purple { --felt-1: #5b2f8f; --felt-2: #38195c; --felt-3: #230f3b; }
+  body.felt-black  { --felt-1: #3a3f45; --felt-2: #22262b; --felt-3: #131518; }
+  /* Карта сырты */
+  body.back-blue  { --back: repeating-linear-gradient(45deg, #2f5fb8 0 5px, #244a91 5px 10px); }
+  body.back-green { --back: repeating-linear-gradient(45deg, #2f9a5a 0 5px, #227845 5px 10px); }
+  body.back-black { --back: radial-gradient(circle, #6b6f78 0 1.6px, transparent 2px) 0 0 / 7px 7px, #1c1d22; --back-edge: #d9b25a; }
+  body.back-gold  { --back: repeating-linear-gradient(-45deg, #e0a92a 0 4px, #b07c0c 4px 8px); }
+  body.back-ornament { --back: repeating-radial-gradient(circle at 50% 50%, #6b2fb8 0 3px, #8d4fd8 3px 6px); }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; }
   body {
@@ -81,7 +94,7 @@
   .seat .chip { font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: rgba(0,0,0,.4); color: var(--gold); min-height: 14px; }
   .mini-fan { height: 26px; position: relative; width: 64px; }
   .mini-fan .b { position: absolute; top: 0; width: 17px; height: 25px; border-radius: 3px; border: 1.5px solid #fff;
-    background: repeating-linear-gradient(45deg, #b8322f 0 3px, #9a2522 3px 6px); box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+    background: var(--back); border-color: var(--back-edge); box-shadow: 0 1px 2px rgba(0,0,0,.4); }
   .mini-fan .n { position: absolute; right: -2px; bottom: -2px; font-size: 10px; font-weight: 800; background: var(--gold); color: var(--ink); border-radius: 7px; padding: 0 4px; }
   .offline-dot { position: absolute; left: 4px; top: 2px; width: 10px; height: 10px; border-radius: 50%; background: #999; border: 2px solid var(--felt-2); }
 
@@ -99,7 +112,7 @@
   .deck .count { position: absolute; left: 4px; bottom: -6px; width: var(--card-w); text-align: center; font-weight: 800; font-size: 13px; text-shadow: 0 1px 3px #000; }
   .deck .trumpOnly { position: absolute; left: 10px; top: 24px; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-size: 32px; background: rgba(0,0,0,.25); }
   .discard { position: absolute; right: 10px; top: 50%; width: 34px; height: 50px; transform: translateY(-50%) rotate(12deg); }
-  .discard .b { position: absolute; inset: 0; border-radius: 5px; border: 2px solid #fff; background: repeating-linear-gradient(45deg, #b8322f 0 4px, #9a2522 4px 8px); opacity: .75; }
+  .discard .b { position: absolute; inset: 0; border-radius: 5px; border: 2px solid var(--back-edge); background: var(--back); opacity: .75; }
   .discard .b:nth-child(2) { transform: rotate(-14deg) translate(-3px, 2px); }
   #table { flex: 1; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 10px 14px; padding: 12px 46px 12px 6px; min-height: 120px; }
   .pair { position: relative; width: calc(var(--card-w) + 14px); height: calc(var(--card-h) + 18px); }
@@ -124,8 +137,8 @@
     border: 1.5px solid currentColor; background: linear-gradient(180deg, rgba(245,196,81,.25), rgba(245,196,81,.05));
   }
   .card.back {
-    background: repeating-linear-gradient(45deg, #b8322f 0 5px, #9a2522 5px 10px);
-    border: 3px solid #fff;
+    background: var(--back);
+    border: 3px solid var(--back-edge);
   }
   .card.back::after { content: "♦"; position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.55); font-size: 22px; }
   .card.trumpmark::before { content: ""; position: absolute; inset: -2px; border-radius: 10px; border: 2px solid var(--gold); pointer-events: none; }
@@ -220,6 +233,104 @@
   .fly { position: fixed; z-index: 40; pointer-events: none; margin: 0; }
 
   #game { position: fixed; inset: 0; display: flex; flex-direction: column; }
+
+  /* ---------- Аватар суреті ---------- */
+  .avatar > span { overflow: hidden; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+  /* ---------- Мәзір қосымшалары ---------- */
+  .screen { align-items: flex-start; }
+  .panel { margin: auto 0; padding: 6px 0 calc(16px + env(safe-area-inset-bottom)); }
+  .profile { cursor: pointer; }
+  .bonusbtn { width: 100%; padding: 10px; border-radius: 12px; font-weight: 900; font-size: 15px; color: var(--ink);
+    background: linear-gradient(90deg, #ffe27a, #ffb84d, #ffe27a); background-size: 200% 100%; animation: shine 2.4s linear infinite; }
+  @keyframes shine { to { background-position: -200% 0; } }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid2 .btn { min-width: 0; padding: 12px 6px; font-size: 13px; line-height: 1.15; }
+  details.more summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 700; list-style: none; padding: 2px 0; }
+  details.more summary::-webkit-details-marker { display: none; }
+  details.more summary::before { content: "▸ "; }
+  details.more[open] summary::before { content: "▾ "; }
+  details.more > div { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+  .betcustom { display: flex; gap: 8px; }
+  .betcustom input { letter-spacing: 1px; font-size: 16px; padding: 9px; }
+  .tags { display: flex; gap: 4px; flex-wrap: wrap; }
+  .tag { font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,.12); }
+  .tag.gold { background: rgba(245,196,81,.2); color: var(--gold); }
+  .tag.red { background: rgba(255,107,107,.2); color: #ffb3b3; }
+  .roomrow { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; background: rgba(255,255,255,.06); cursor: pointer; }
+  .roomrow:active { background: rgba(255,255,255,.14); }
+  .roomrow .rinfo { flex: 1; min-width: 0; }
+  .roomrow .rname { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .roomrow .rcount { font-weight: 900; color: var(--gold); }
+  .boxhead { display: flex; align-items: center; justify-content: space-between; }
+  .linkbtn { background: none; color: var(--muted); font-size: 13px; font-weight: 700; padding: 4px; }
+  .tabs { display: flex; gap: 4px; background: rgba(0,0,0,.25); border-radius: 12px; padding: 3px; }
+  .tabs button { flex: 1; padding: 8px 0; border-radius: 9px; font-weight: 800; color: var(--muted); background: transparent; }
+  .tabs button.on { background: var(--gold); color: var(--ink); }
+  /* Профиль */
+  .bigav { width: 92px !important; height: 92px !important; font-size: 36px !important; margin: 0 auto; }
+  .pname { text-align: center; font-size: 22px; font-weight: 900; }
+  .pbal { text-align: center; color: var(--gold); font-size: 28px; font-weight: 900; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat { background: rgba(255,255,255,.06); border-radius: 12px; padding: 10px 6px; text-align: center; }
+  .stat b { display: block; font-size: 20px; }
+  .stat span { font-size: 11px; color: var(--muted); }
+  .hist { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.05); font-size: 13px; }
+  .hist .d { font-weight: 900; }
+  .hist .d.plus { color: var(--ok); } .hist .d.minus { color: var(--danger); }
+  /* Баптаулар */
+  .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+  .sw { width: 42px; height: 58px; border-radius: 8px; border: 3px solid #fff; cursor: pointer; position: relative; box-shadow: 0 3px 8px rgba(0,0,0,.35); }
+  .sw.round { width: 46px; height: 46px; border-radius: 50%; border-color: rgba(255,255,255,.5); }
+  .sw.on { outline: 3px solid var(--gold); outline-offset: 3px; }
+  /* Әкімші */
+  .arow { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; background: rgba(255,255,255,.06); }
+  .arow .top { display: flex; align-items: center; gap: 8px; }
+  .arow .top .nm { flex: 1; font-weight: 800; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .arow .top .c { color: var(--gold); font-weight: 900; }
+  .arow .sub { font-size: 11px; color: var(--muted); }
+  .arow .ctl { display: flex; gap: 6px; }
+  .arow .ctl input { flex: 1; min-width: 0; border: 0; border-radius: 10px; padding: 8px; font-size: 15px; font-weight: 800; text-align: center; }
+  .arow .ctl button { width: 44px; border-radius: 10px; font-size: 20px; font-weight: 900; color: var(--ink); background: var(--ok); }
+  .arow .ctl button.m { background: #ff8a7a; }
+  .smallfield { flex: 1; min-width: 0; border: 0; border-radius: 12px; padding: 11px; font-size: 15px; background: rgba(255,255,255,.92); color: var(--ink); }
+  /* Ойын ішіндегі смайликтер */
+  .emopop { position: absolute; right: 10px; top: calc(52px + env(safe-area-inset-top)); z-index: 30; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 10px;
+    background: rgba(0,0,0,.82); border-radius: 16px; width: min(320px, 92vw); animation: popIn .18s ease-out; }
+  .emopop button { background: rgba(255,255,255,.1); border-radius: 10px; padding: 8px 4px; font-size: 22px; }
+  .emopop button.txt { font-size: 12px; font-weight: 800; grid-column: span 2; }
+  @keyframes popIn { from { transform: scale(.85); opacity: 0; } }
+  .bubble { position: absolute; z-index: 35; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: 4px; white-space: nowrap; pointer-events: none;
+    background: #fff; color: var(--ink); border-radius: 14px; padding: 5px 10px; font-weight: 800; font-size: 13px; box-shadow: 0 6px 14px rgba(0,0,0,.35);
+    animation: bubble 2.6s ease forwards; }
+  .bubble.big { font-size: 30px; padding: 2px 8px; background: rgba(255,255,255,.9); }
+  .bubble::after { content: ""; position: absolute; left: 50%; top: 100%; transform: translateX(-50%); border: 6px solid transparent; border-top-color: #fff; }
+  @keyframes bubble { 0% { opacity: 0; transform: translate(-50%, 8px) scale(.6); } 10% { opacity: 1; transform: translate(-50%, 0) scale(1.08); } 18% { transform: translate(-50%, 0) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -10px); } }
+  .seat .bubble { top: 50px; bottom: auto; margin: 0; }
+  .seat .bubble::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: #fff; }
+  #meBubble { position: absolute; left: 50%; top: -6px; width: 0; height: 0; }
+  .btn.catch { background: linear-gradient(180deg, #ff5d73, #c8102e); color: #fff; box-shadow: 0 4px 0 #7d0a1c, 0 8px 16px rgba(0,0,0,.3); min-width: 0; padding: 12px 14px; }
+  /* Чат */
+  .chatbtn { position: relative; }
+  .chatbtn .unread { position: absolute; top: -3px; right: -3px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #ff4d5e; color: #fff; font-size: 11px; font-style: normal; font-weight: 900; display: grid; place-items: center; }
+  .chat { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; height: min(62vh, 520px); display: flex; flex-direction: column;
+    background: rgba(12,20,16,.96); backdrop-filter: blur(10px); border-radius: 20px 20px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,.45);
+    padding-bottom: env(safe-area-inset-bottom); animation: chatUp .22s ease-out; }
+  @keyframes chatUp { from { transform: translateY(100%); } }
+  .chathead { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 6px 16px; font-size: 16px; }
+  .chatlist { flex: 1; overflow-y: auto; padding: 4px 12px; display: flex; flex-direction: column; gap: 6px; user-select: text; -webkit-user-select: text; }
+  .msg { max-width: 80%; align-self: flex-start; background: rgba(255,255,255,.1); border-radius: 14px 14px 14px 4px; padding: 6px 10px; font-size: 14px; line-height: 1.3; word-wrap: break-word; }
+  .msg .who { font-size: 11px; font-weight: 800; margin-bottom: 1px; }
+  .msg .tm { font-size: 10px; color: var(--muted); margin-left: 6px; }
+  .msg.mine { align-self: flex-end; background: #2e7d57; border-radius: 14px 14px 4px 14px; }
+  .chatempty { color: var(--muted); text-align: center; margin: auto; font-size: 13px; }
+  .quick { display: flex; gap: 6px; overflow-x: auto; padding: 6px 12px; scrollbar-width: none; }
+  .quick button { flex: 0 0 auto; padding: 6px 10px; border-radius: 14px; background: rgba(255,255,255,.12); font-size: 13px; font-weight: 700; }
+  .chatform { display: flex; gap: 8px; padding: 6px 12px 10px; }
+  .chatform input { flex: 1; min-width: 0; border: 0; border-radius: 14px; padding: 12px; font-size: 16px; background: rgba(255,255,255,.95); color: var(--ink); user-select: text; -webkit-user-select: text; }
+  .chatform .btn { min-width: 52px; padding: 0 14px; font-size: 20px; }
+  .bubble.chatb { max-width: 160px; white-space: normal; text-align: center; font-size: 12px; animation-duration: 4s; }
+  .stamp.caught { color: #ffd166; border-color: #ffd166; font-size: 24px; }
 </style>
 </head>
 <body>
@@ -229,8 +340,11 @@
     <span class="pill coins" id="coinsPill">💰 —</span>
     <span class="pill" id="roomPill"></span>
     <span class="grow"></span>
-    <button class="iconbtn" id="menuBtn" title="Мәзір">☰</button>
+    <button class="iconbtn chatbtn" id="chatBtn">💬<i class="unread hidden" id="chatUnread"></i></button>
+    <button class="iconbtn" id="emoBtn">😊</button>
+    <button class="iconbtn" id="menuBtn">☰</button>
   </div>
+  <div class="emopop hidden" id="emoPop"></div>
   <div class="opps" id="opps"></div>
   <div class="felt">
     <div class="deck" id="deck"></div>
@@ -241,37 +355,67 @@
   <div class="timerbar" id="timerbar"><i id="timerfill"></i></div>
   <div class="actions" id="actions">
     <button class="btn" id="passBtn">Бито</button>
-    <button class="btn danger" id="takeBtn">Аламын</button>
+    <button class="btn danger" id="takeBtn" data-t>Аламын</button>
+    <button class="btn catch hidden" id="catchBtn" data-t>🚨 Алдады!</button>
   </div>
   <div class="me">
+    <div id="meBubble"></div>
     <div class="label" id="meLabel"></div>
     <div id="hand"></div>
   </div>
 </div>
 
+<!-- Чат -->
+<div class="chat hidden" id="chatPanel">
+  <div class="chathead"><b data-t>💬 Чат</b><button class="iconbtn" id="chatClose">✕</button></div>
+  <div class="chatlist" id="chatList"></div>
+  <div class="quick" id="chatQuick"></div>
+  <form class="chatform" id="chatForm"><input id="chatInput" maxlength="200" autocomplete="off" data-tp="Хабар жазыңыз…"><button class="btn" type="submit">➤</button></form>
+</div>
+
 <!-- Басты мәзір -->
 <div class="screen" id="menu">
   <div class="panel">
-    <div class="logo"><div class="suits">♠<span class="r">♥</span>♣<span class="r">♦</span></div><h1>ДУРАК</h1><div class="sub">переводной · 2–6 ойыншы</div></div>
+    <div class="logo"><div class="suits">♠<span class="r">♥</span>♣<span class="r">♦</span></div><h1>ДУРАК</h1><div class="sub" data-t>переводной · подкидной · шулер</div></div>
     <div class="box">
-      <div class="profile">
+      <div class="profile" id="profileCard">
         <div class="avatar" id="myAvatar"><span>?</span></div>
-        <div class="info"><div class="nm" id="myName">…</div><div class="st" id="myStats">Серверге қосылуда…</div></div>
+        <div class="info"><div class="nm" id="myName">…</div><div class="st" id="myStats"></div></div>
         <div class="bal" id="myCoins"></div>
       </div>
+      <button class="bonusbtn hidden" id="dailyBtn"></button>
     </div>
     <div class="box">
-      <h3>👥 Бөлме құру</h3>
-      <div class="muted">Ойыншылар саны</div>
+      <h3 data-t>👥 Бөлме құру</h3>
+      <div class="muted" data-t>Ойыншылар саны</div>
       <div class="seg" id="maxSeg"></div>
-      <div class="muted">Ставка (дурак әр ойыншыға төлейді)</div>
+      <div class="muted" data-t>Ставка (дурак әр ойыншыға төлейді)</div>
       <div class="seg" id="betSeg"></div>
-      <div class="muted">Перевод</div>
+      <div class="betcustom hidden" id="betCustom"><input class="field" id="betInput" type="number" inputmode="numeric" min="10" max="100000" placeholder="₸"><button class="btn ghost" id="betOk" style="min-width:70px">OK</button></div>
+      <div class="muted" data-t>Перевод</div>
       <div class="seg" id="trSeg"></div>
-      <button class="btn" id="createBtn">Бөлме құру</button>
-      <div class="row"><input class="field" id="codeInput" maxlength="5" placeholder="КОД" autocomplete="off"><button class="btn ghost" id="joinBtn" style="min-width:90px">Кіру</button></div>
+      <details class="more" id="moreOpts"><summary data-t>Қосымша баптаулар</summary><div>
+        <div class="muted" data-t>Шулер режимі (алдауға болады)</div>
+        <div class="seg" id="cheatSeg"></div>
+        <div class="muted" data-t>Колода</div>
+        <div class="seg" id="deckSeg"></div>
+        <div class="muted" data-t>Жүріс уақыты</div>
+        <div class="seg" id="turnSeg"></div>
+      </div></details>
+      <button class="btn" id="createBtn" data-t>Бөлме құру</button>
+      <div class="row"><input class="field" id="codeInput" maxlength="5" placeholder="КОД" autocomplete="off"><button class="btn ghost" id="joinBtn" style="min-width:90px" data-t>Кіру</button></div>
     </div>
-    <button class="btn ghost" id="topBtn">🏆 Рейтинг</button>
+    <div class="box">
+      <div class="boxhead"><h3 data-t>🟢 Ашық бөлмелер</h3><button class="linkbtn" id="roomsRefresh">⟳</button></div>
+      <div class="plist" id="roomsList"></div>
+    </div>
+    <div class="grid2">
+      <button class="btn ghost" id="topBtn" data-t>🏆 Рейтинг</button>
+      <button class="btn ghost" id="profileBtn" data-t>👤 Профиль</button>
+      <button class="btn ghost" id="refBtn">📨</button>
+      <button class="btn ghost" id="settingsBtn" data-t>⚙️ Баптаулар</button>
+    </div>
+    <button class="btn ghost hidden" id="adminBtn" data-t>🛠 Әкімші</button>
     <div class="err" id="menuErr"></div>
   </div>
 </div>
@@ -279,23 +423,65 @@
 <!-- Күту бөлмесі -->
 <div class="screen hidden" id="lobby">
   <div class="panel">
-    <div class="muted" style="text-align:center">Бөлме коды</div>
+    <div class="muted" style="text-align:center" data-t>Бөлме коды</div>
     <div class="code" id="lobbyCode"></div>
+    <div class="tags" id="lobbyTags" style="justify-content:center"></div>
     <div class="muted" style="text-align:center" id="lobbyInfo"></div>
     <div class="plist" id="lobbyList"></div>
-    <button class="btn" id="inviteBtn">📨 Досты шақыру</button>
-    <button class="btn" id="startBtn">▶ Бастау</button>
+    <button class="btn ghost" id="lobbyChatBtn" data-t>💬 Чат</button>
+    <button class="btn" id="inviteBtn" data-t>📨 Досты шақыру</button>
+    <button class="btn" id="startBtn" data-t>▶ Бастау</button>
     <div class="muted" style="text-align:center" id="lobbyHint"></div>
-    <button class="btn ghost" id="leaveBtn">Шығу</button>
+    <button class="btn ghost" id="leaveBtn" data-t>Шығу</button>
   </div>
 </div>
 
 <!-- Рейтинг -->
 <div class="screen hidden" id="topScreen">
   <div class="panel">
-    <div class="logo"><h1 style="font-size:30px">🏆 Рейтинг</h1></div>
+    <div class="logo"><h1 style="font-size:30px" data-t>🏆 Рейтинг</h1></div>
+    <div class="tabs" id="topTabs"><button data-scope="all" class="on" data-t>Барлығы</button><button data-scope="friends" data-t>Достар</button></div>
     <div class="plist" id="topList"></div>
-    <button class="btn ghost" id="topBack">Артқа</button>
+    <button class="btn ghost" id="topBack" data-t>Артқа</button>
+  </div>
+</div>
+
+<!-- Профиль -->
+<div class="screen hidden" id="profileScreen">
+  <div class="panel">
+    <div class="avatar bigav" id="pAvatar"><span>?</span></div>
+    <div class="pname" id="pName"></div>
+    <div class="pbal" id="pCoins"></div>
+    <div class="stats" id="pStats"></div>
+    <div class="box"><h3 data-t>🕑 Соңғы ойындар</h3><div class="plist" id="pHist"></div></div>
+    <button class="btn" id="pInvite"></button>
+    <button class="btn ghost" id="pBack" data-t>Артқа</button>
+  </div>
+</div>
+
+<!-- Баптаулар -->
+<div class="screen hidden" id="settingsScreen">
+  <div class="panel">
+    <div class="logo"><h1 style="font-size:30px" data-t>⚙️ Баптаулар</h1></div>
+    <div class="box">
+      <div class="muted" data-t>Тіл</div><div class="seg" id="langSeg"></div>
+      <div class="muted" data-t>Дыбыс</div><div class="seg" id="soundSeg"></div>
+      <div class="muted" data-t>Карта сырты</div><div class="swatches" id="backSw"></div>
+      <div class="muted" data-t>Үстел түсі</div><div class="swatches" id="feltSw"></div>
+    </div>
+    <button class="btn ghost" id="setBack" data-t>Артқа</button>
+  </div>
+</div>
+
+<!-- Әкімші -->
+<div class="screen hidden" id="adminScreen">
+  <div class="panel">
+    <div class="logo"><h1 style="font-size:30px" data-t>🛠 Әкімші</h1></div>
+    <div class="stats" id="aStats"></div>
+    <div class="row"><input class="smallfield" id="aQuery" data-tp="Аты, @username немесе id" autocomplete="off"><button class="btn ghost" id="aSearch" style="min-width:70px">🔍</button></div>
+    <div class="muted" data-t>Сома жазып, ＋ немесе － басыңыз</div>
+    <div class="plist" id="aList"></div>
+    <button class="btn ghost" id="aBack" data-t>Артқа</button>
   </div>
 </div>
 
@@ -305,9 +491,9 @@
     <div class="emoji" id="resEmoji"></div>
     <h2 id="resTitle"></h2>
     <div class="plist" id="resList"></div>
-    <button class="btn" id="againBtn">Тағы ойнау</button>
+    <button class="btn" id="againBtn" data-t>Тағы ойнау</button>
     <div class="muted" style="text-align:center" id="againHint"></div>
-    <button class="btn ghost" id="resMenu">Мәзір</button>
+    <button class="btn ghost" id="resMenu" data-t>Мәзір</button>
   </div>
 </div>
 
@@ -325,13 +511,160 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
   const haptic = (t) => { try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred(t || 'light'); } catch (e) {} };
   const notifyH = (t) => { try { tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(t); } catch (e) {} };
   const $ = id => document.getElementById(id);
-  const screens = ['menu', 'lobby', 'topScreen', 'resultScreen'];
+  const screens = ['menu', 'lobby', 'topScreen', 'resultScreen', 'profileScreen', 'settingsScreen', 'adminScreen'];
   function showScreen(id) { screens.forEach(s => $(s).classList.toggle('hidden', s !== id)); }
   function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2700); }
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   };
+
+  // ====================== ТІЛ ======================
+  const RU = {
+    'переводной · подкидной · шулер': 'переводной · подкидной · шулер',
+    '👥 Бөлме құру': '👥 Создать комнату', 'Ойыншылар саны': 'Количество игроков',
+    'Ставка (дурак әр ойыншыға төлейді)': 'Ставка (дурак платит каждому игроку)', 'Перевод': 'Перевод',
+    'Қосымша баптаулар': 'Дополнительные настройки', 'Шулер режимі (алдауға болады)': 'Режим шулера (можно жульничать)',
+    'Колода': 'Колода', 'Жүріс уақыты': 'Время на ход', 'Бөлме құру': 'Создать комнату', 'Кіру': 'Войти',
+    '🟢 Ашық бөлмелер': '🟢 Открытые комнаты', '🏆 Рейтинг': '🏆 Рейтинг', '👤 Профиль': '👤 Профиль',
+    '⚙️ Баптаулар': '⚙️ Настройки', '🛠 Әкімші': '🛠 Админ', 'Бөлме коды': 'Код комнаты',
+    '📨 Досты шақыру': '📨 Пригласить друга', '▶ Бастау': '▶ Начать', 'Шығу': 'Выйти', 'Барлығы': 'Все', 'Достар': 'Друзья',
+    'Артқа': 'Назад', '🕑 Соңғы ойындар': '🕑 Последние игры', 'Тіл': 'Язык', 'Дыбыс': 'Звук', 'Карта сырты': 'Рубашка карт',
+    'Үстел түсі': 'Цвет стола', 'Аты, @username немесе id': 'Имя, @username или id', 'Сома жазып, ＋ немесе － басыңыз': 'Введите сумму и нажмите ＋ или －',
+    'Тағы ойнау': 'Играть ещё', 'Мәзір': 'Меню', 'Аламын': 'Беру', '🚨 Алдады!': '🚨 Жульничает!', 'Бито': 'Бито', 'Алсын': 'Пусть берёт',
+    '↪ Бар': '↪ Есть', '✕ Жоқ': '✕ Нет', '🃏 Бар': '🃏 Есть', '{0} с': '{0} с', 'Қосулы': 'Вкл', 'Өшірулі': 'Выкл',
+    'Ойын: {0} · Жеңіс: {1} · Дурак: {2}': 'Игр: {0} · Побед: {1} · Дурак: {2}',
+    'Ойнау үшін ботты Telegram-да ашыңыз: @durak_oiyn_kz_bot': 'Чтобы играть, откройте бота в Telegram: @durak_oiyn_kz_bot',
+    'Серверге қосылуда…': 'Подключение к серверу…', 'Серверге қосылуда, сәл күтіңіз…': 'Подключение к серверу, подождите…',
+    '🎁 Күнделікті бонус: +{0} ₸': '🎁 Ежедневный бонус: +{0} ₸', '🎁 Күнделікті бонусты алу: +{0} ₸': '🎁 Забрать ежедневный бонус: +{0} ₸',
+    '🆘 Ақшаңыз таусылды — көмек: +{0} ₸': '🆘 Деньги закончились — помощь: +{0} ₸',
+    '🎉 Шақыру бойынша келдіңіз: +{0} ₸!': '🎉 Вы пришли по приглашению: +{0} ₸!',
+    '🎉 {1} сіздің шақыруыңызбен келді: +{0} ₸!': '🎉 {1} пришёл по вашему приглашению: +{0} ₸!',
+    '📨 Досты шақыру (+{0} ₸)': '📨 Пригласить (+{0} ₸)',
+    'Ашық бөлме жоқ — өзіңіз құрыңыз!': 'Открытых комнат нет — создайте свою!',
+    'Әзірге бос': 'Пока пусто', 'Бос орын…': 'Свободное место…', 'офлайн': 'офлайн', 'сіз': 'вы',
+    '{0} / {1} ойыншы · ставка {2} ₸': '{0} / {1} игроков · ставка {2} ₸',
+    'перевод': 'перевод', 'подкидной': 'подкидной', 'шулер': 'шулер', '{0} карта': '{0} карт',
+    'Кемінде 2 ойыншы керек': 'Нужно минимум 2 игрока', 'Бөлме толса, ойын өзі басталады': 'Когда комната заполнится, игра начнётся сама',
+    'Бөлме иесі бастағанша күтіңіз…': 'Ждите, пока хозяин комнаты начнёт…',
+    '🃏 Дурак ойнайық! Бөлме: {0} · ставка {1} ₸': '🃏 Сыграем в дурака! Комната: {0} · ставка {1} ₸',
+    '🃏 Дурак ойнайық! Сілтеме арқылы кірсең, екеумізге +{0} ₸ бонус': '🃏 Сыграем в дурака! Зайди по ссылке — нам обоим бонус +{0} ₸',
+    'Сілтеме көшірілді': 'Ссылка скопирована',
+    'Бұл картамен жабуға болмайды': 'Этой картой нельзя побить',
+    'Сол мәндегі картаны осы қорапқа сүйреңіз немесе таңдап, қорапты басыңыз': 'Перетащите карту того же достоинства в эту коробку или выберите её и нажмите на коробку',
+    'Алдау үшін картаны үстелге сүйреңіз': 'Чтобы сжульничать, перетащите карту на стол',
+    'ПЕРЕВОД': 'ПЕРЕВОД', 'АЛАДЫ': 'БЕРЁТ', 'БИТО': 'БИТО', 'АЛДАДЫ!': 'ПОЙМАН!',
+    'Сіз': 'Вы', 'Ойыншы': 'Игрок', 'Ойын аяқталды': 'Игра окончена',
+    'Сіз карталардан құтылдыңыз! Қалғандарын күтеміз…': 'Вы избавились от карт! Ждём остальных…',
+    'Сіз карталарды аласыз': 'Вы берёте карты', '{0} карталарды алады': '{0} берёт карты', 'Бито! ✓': 'Бито! ✓',
+    'Перевод үшін ↪ қорапты басыңыз немесе картаны соған сүйреңіз': 'Для перевода нажмите на коробку ↪ или перетащите туда карту',
+    'Бито. ': 'Бито. ', '{0} алдыңыз. ': '{0} взяли. ', '{0} алды. ': '{0} взял. ', '↪ {0} перевод жасады. ': '↪ {0} перевёл. ',
+    '🚨 {0} алдап ұсталды! ': '🚨 {0} пойман на жульничестве! ', '{0} бекер айыптады. ': '{0} обвинил зря. ',
+    'Сіздің жүрісіңіз — карта тастаңыз': 'Ваш ход — бросьте карту', '{0} жүреді…': '{0} ходит…',
+    'Сіз аласыз — қалғандары лақтыруда…': 'Вы берёте — остальные подкидывают…',
+    'Жабыңыз, перевод жасаңыз немесе «Аламын»': 'Бейте, переводите или «Беру»', 'Жабыңыз немесе «Аламын»': 'Бейте или «Беру»',
+    'Жаптыңыз! Басқалар лақтыра ма…': 'Отбились! Подкинут ли ещё…', '{0} алады — лақтырыңыз немесе «Алсын»': '{0} берёт — подкидывайте или «Пусть берёт»',
+    '{0} қорғануда…': '{0} отбивается…', 'Жабылды — лақтырыңыз немесе «Бито»': 'Побито — подкидывайте или «Бито»',
+    '✓ Сіз ойыннан шықтыңыз': '✓ Вы вышли из игры', '⚔️ Сіз шабуылдайсыз': '⚔️ Вы атакуете', '🛡 Сіз қорғанасыз': '🛡 Вы защищаетесь',
+    'Лақтыруға болады': 'Можно подкинуть', 'ДУРАК': 'ДУРАК', '✓ шықты': '✓ вышел', 'бито': 'бито', 'алады': 'берёт', 'дурак': 'дурак',
+    'Тең ойын!': 'Ничья!', 'Сіз — дурак!': 'Вы — дурак!', 'Жеңдіңіз!': 'Вы победили!', 'Бөлме иесі жаңа ойынды бастайды…': 'Хозяин комнаты начнёт новую игру…',
+    'Ойын жүріп жатыр. Шығасыз ба? Таймер сіздің орныңызға өзі жүреді.': 'Игра идёт. Выйти? Таймер будет ходить за вас.',
+    'Ойын': 'Игр', 'Жеңіс': 'Побед', 'Жеңіс %': 'Побед %', 'Шақырған': 'Пригласил', 'Ұтыс': 'Выигрыш',
+    'Әлі ойнаған жоқсыз': 'Вы ещё не играли', '{0} ойыншы · {1} ₸': '{0} игрока · {1} ₸',
+    'Ойыншылар': 'Игроки', 'Онлайн': 'Онлайн', 'Бөлмелер': 'Комнаты', 'Ойнап жатыр': 'Играют', 'Барлық ойын': 'Всего игр',
+    '24 сағатта': 'За 24 часа', 'Жалпы ақша': 'Всего денег', 'Табылмады': 'Не найдено', 'Сақталды: {0} → {1} ₸': 'Сохранено: {0} → {1} ₸',
+    '💬 Чат': '💬 Чат', 'Хабар жазыңыз…': 'Напишите сообщение…', 'Әзірге хабар жоқ. Бірінші болып жазыңыз!': 'Сообщений пока нет. Напишите первым!',
+    'Сәлем!': 'Привет!', 'Тағы бір ойын?': 'Ещё одну?', 'Рахмет, жақсы ойын!': 'Спасибо, хорошая игра!', 'Күте тұрыңдар': 'Подождите',
+    'Жылдамырақ!': 'Быстрее!', 'Жақсы жүріс!': 'Хороший ход!', 'Сәттілік!': 'Удачи!', 'Алдадың!': 'Жулик!',
+    // сервер хабарлары
+    'Күте тұрыңыз…': 'Подождите…', 'Сіз ойыннан шықтыңыз': 'Вы вышли из игры', 'Ондай карта жоқ': 'Такой карты нет',
+    'Бұл ойында перевод жоқ': 'В этой игре нет перевода', 'Перевод жасауға болмайды': 'Перевести нельзя', 'Сіз алып жатырсыз': 'Вы берёте',
+    'Жабатын карта жоқ': 'Нечего бить', 'Алдымен шабуылдаушы жүреді': 'Сначала ходит атакующий', 'Бұл картаны жүруге болмайды': 'Этой картой ходить нельзя',
+    'Қазір алуға болмайды': 'Сейчас брать нельзя', 'Қазір бито айтуға болмайды': 'Сейчас нельзя сказать бито', 'Белгісіз әрекет': 'Неизвестное действие',
+    'Бұл ойында шулер режимі жоқ': 'В этой игре нет режима шулера', 'Үстел бос': 'Стол пуст', 'Бұл раундта енді айта алмайсыз': 'В этом раунде больше нельзя',
+    'Сервер қатесі': 'Ошибка сервера', 'Алдымен кіріңіз': 'Сначала войдите', 'Ойнау үшін ботты Telegram ішінен ашыңыз': 'Чтобы играть, откройте бота в Telegram',
+    'Мұндай бөлме табылмады': 'Комната не найдена', 'Басқа құрылғыдан кірдіңіз': 'Вы вошли с другого устройства', 'Ойын басталып кетті': 'Игра уже началась',
+    'Бөлме толы': 'Комната заполнена', 'Бүгінгі бонусты алып қойдыңыз. Ертең келіңіз!': 'Сегодняшний бонус уже получен. Приходите завтра!',
+    'Рұқсат жоқ': 'Нет доступа', 'Соманы дұрыс жазыңыз': 'Введите сумму правильно', 'Ойыншы табылмады': 'Игрок не найден'
+  };
+  let lang = store.get('durakLang', (navigator.language || '').startsWith('ru') ? 'ru' : 'kk');
+  function t(str, ...a) {
+    let r = lang === 'ru' && RU[str] != null ? RU[str] : str;
+    a.forEach((v, i) => { r = r.split('{' + i + '}').join(v); });
+    return r;
+  }
+  // Серверден келген хабарды аудару (айнымалылары бар хабарлар да)
+  function tServer(m) {
+    if (lang !== 'ru') return m;
+    if (RU[m]) return RU[m];
+    let x;
+    if ((x = m.match(/^Балансыңыз жетпейді: кемінде (\d+) ₸ керек$/))) return `Не хватает баланса: нужно минимум ${x[1]} ₸`;
+    if ((x = m.match(/^(.*): балансы жетпейді$/))) return `${x[1]}: не хватает баланса`;
+    return m;
+  }
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-t]').forEach(el => { if (el._kk == null) el._kk = el.textContent; el.textContent = t(el._kk); });
+    document.querySelectorAll('[data-tp]').forEach(el => { el.placeholder = t(el.dataset.tp); });
+  }
+
+  // ====================== ТАҚЫРЫП ======================
+  const BACKS = ['red', 'blue', 'green', 'black', 'gold', 'ornament'];
+  const FELTS = { green: '#1d7a4f', blue: '#1f5d9a', red: '#8f2430', purple: '#5b2f8f', black: '#3a3f45' };
+  let backStyle = store.get('durakBack', 'red'), feltStyle = store.get('durakFelt', 'green');
+  function applyTheme() {
+    const b = document.body;
+    BACKS.forEach(x => b.classList.toggle('back-' + x, x === backStyle && x !== 'red'));
+    Object.keys(FELTS).forEach(x => b.classList.toggle('felt-' + x, x === feltStyle && x !== 'green'));
+    const c2 = getComputedStyle(b).getPropertyValue('--felt-2').trim(), c3 = getComputedStyle(b).getPropertyValue('--felt-3').trim();
+    try { tg && tg.setHeaderColor && tg.setHeaderColor(c2); tg && tg.setBackgroundColor && tg.setBackgroundColor(c3); } catch (e) {}
+  }
+
+  // ====================== ДЫБЫС (файлсыз, WebAudio) ======================
+  const Sound = (() => {
+    let ctx = null, on = store.get('durakSound', true), noiseBuf = null;
+    function ac() {
+      if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return ctx;
+    }
+    function tone(f, d, type, vol, delay, f2) {
+      const c = ac(); if (!c) return;
+      const t0 = c.currentTime + (delay || 0), o = c.createOscillator(), g = c.createGain();
+      o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol || .12, t0 + .01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+      o.connect(g).connect(c.destination); o.start(t0); o.stop(t0 + d + .02);
+    }
+    function noise(d, vol, freq, delay, q) {
+      const c = ac(); if (!c) return;
+      if (!noiseBuf) { noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate); const ch = noiseBuf.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1; }
+      const t0 = c.currentTime + (delay || 0), src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      src.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq || 2000; f.Q.value = q || 1;
+      g.gain.setValueAtTime(vol || .3, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+      src.connect(f).connect(g).connect(c.destination); src.start(t0); src.stop(t0 + d + .02);
+    }
+    const S = {
+      card: () => { noise(.07, .5, 3000, 0, .8); tone(160, .07, 'triangle', .1); },
+      deal: () => noise(.05, .22, 4500, 0, 1.2),
+      bito: () => { noise(.32, .3, 1400, 0, .6); noise(.25, .2, 2600, .08, .6); },
+      take: () => { tone(320, .22, 'sawtooth', .05, 0, 140); noise(.2, .25, 900); },
+      win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .22, 'triangle', .13, i * .11)),
+      lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, .3, 'sawtooth', .05, i * .16)),
+      tick: () => tone(1250, .035, 'square', .035),
+      click: () => tone(620, .04, 'triangle', .07),
+      coin: () => { tone(988, .09, 'square', .05); tone(1319, .2, 'square', .05, .08); },
+      pop: () => tone(420, .09, 'sine', .14, 0, 980),
+      alarm: () => [0, .14, .28].forEach(d => tone(880, .1, 'square', .06, d, 660)),
+      turn: () => tone(700, .12, 'sine', .08, 0, 1050)
+    };
+    document.addEventListener('pointerdown', () => { if (on) ac(); }, { once: true });
+    return {
+      play(n) { if (on && S[n]) try { S[n](); } catch (e) {} },
+      get on() { return on; },
+      set(v) { on = v; store.set('durakSound', v); if (v) ac(); }
+    };
+  })();
 
   const NAMES = { 11: 'В', 12: 'Д', 13: 'К', 14: 'Т' };
   const rankName = r => NAMES[r] || String(r);
@@ -351,35 +684,92 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
   let V = null;             // көрініс
   let names = [];           // орын бойынша аттар
   let ids = [];             // орын бойынша id (түс үшін)
+  let photos = [];          // орын бойынша сурет
   let deadline = null;      // таймер аяқталатын уақыт (performance.now)
   let turnMs = 30000;
   let selTarget = null;     // таңдалған үстел картасы (қорғаныс үшін)
-  let me = { coins: null, guest: true, name: myName, stats: null, bets: [50, 100, 200, 500] };
+  let me = { coins: null, guest: true, name: myName, stats: null, bets: [50, 100, 200, 500, 1000], turns: [15, 30, 60], daily: false, admin: false, dailyAmount: 100, refBonus: 300 };
+
+  // ---------- Аватар ----------
+  function avatarInner(name, key, photo) {
+    const [c1, c2] = colorFor(key);
+    const sp = document.createElement('span');
+    sp.style.setProperty('--c1', c1); sp.style.setProperty('--c2', c2);
+    sp.textContent = initial(name);
+    if (photo) {
+      const img = new Image(); img.referrerPolicy = 'no-referrer'; img.alt = '';
+      img.onload = () => { sp.textContent = ''; sp.appendChild(img); };
+      img.src = photo;
+    }
+    return sp;
+  }
+  function setAvatar(el, name, key, photo) { el.innerHTML = ''; el.appendChild(avatarInner(name, key, photo)); }
 
   // ---------- Мәзір ----------
   let roomMax = store.get('durakMax', 2), roomBet = store.get('durakBet', 100), roomTransfer = store.get('durakTr', true);
+  let roomCheat = store.get('durakCheat', false), roomDeck = store.get('durakDeck', 36), roomTurn = store.get('durakTurn', 30);
+  let customBet = false;
   function seg(el, values, cur, label, onPick) {
     el.innerHTML = '';
     values.forEach(v => {
       const b = document.createElement('button');
       b.textContent = label(v); b.className = v === cur ? 'on' : '';
-      b.onclick = () => { onPick(v); haptic(); };
+      b.onclick = () => { onPick(v); haptic(); Sound.play('click'); };
       el.appendChild(b);
     });
   }
   function renderMenu() {
-    if (!me.bets.includes(roomBet)) roomBet = me.bets[Math.min(1, me.bets.length - 1)];
-    seg($('maxSeg'), [2, 3, 4, 5, 6], roomMax, v => String(v), v => { roomMax = v; store.set('durakMax', v); renderMenu(); });
-    seg($('betSeg'), me.bets, roomBet, v => v + ' ₸', v => { roomBet = v; store.set('durakBet', v); renderMenu(); });
-    seg($('trSeg'), [true, false], roomTransfer, v => v ? '↪ Бар' : '✕ Жоқ', v => { roomTransfer = v; store.set('durakTr', v); renderMenu(); });
+    const maxP = D.maxPlayersFor(roomDeck);
+    if (roomMax > maxP) roomMax = maxP;
+    const presets = me.bets;
+    const isPreset = presets.includes(roomBet);
+    seg($('maxSeg'), Array.from({ length: maxP - 1 }, (_, i) => i + 2), roomMax, v => String(v), v => { roomMax = v; store.set('durakMax', v); renderMenu(); });
+    seg($('betSeg'), [...presets, 'custom'], customBet || !isPreset ? 'custom' : roomBet,
+      v => v === 'custom' ? (isPreset ? '✎' : roomBet + '') : (v >= 1000 ? v / 1000 + 'k' : v + ''),
+      v => { if (v === 'custom') { customBet = true; $('betInput').value = isPreset ? '' : roomBet; renderMenu(); setTimeout(() => $('betInput').focus(), 50); } else { customBet = false; roomBet = v; store.set('durakBet', v); renderMenu(); } });
+    $('betCustom').classList.toggle('hidden', !customBet);
+    seg($('trSeg'), [true, false], roomTransfer, v => t(v ? '↪ Бар' : '✕ Жоқ'), v => { roomTransfer = v; store.set('durakTr', v); renderMenu(); });
+    seg($('cheatSeg'), [false, true], roomCheat, v => t(v ? '🃏 Бар' : '✕ Жоқ'), v => { roomCheat = v; store.set('durakCheat', v); renderMenu(); });
+    seg($('deckSeg'), [24, 36, 52], roomDeck, v => String(v), v => { roomDeck = v; store.set('durakDeck', v); renderMenu(); });
+    seg($('turnSeg'), me.turns, roomTurn, v => t('{0} с', v), v => { roomTurn = v; store.set('durakTurn', v); renderMenu(); });
     $('myName').textContent = me.name || myName;
-    const av = $('myAvatar'); const [c1, c2] = colorFor(me.id || myName);
-    av.firstChild.textContent = initial(me.name || myName); av.firstChild.style.setProperty('--c1', c1); av.firstChild.style.setProperty('--c2', c2);
+    setAvatar($('myAvatar'), me.name || myName, me.id || myName, me.photo || (tgUser && tgUser.photo_url));
     $('myCoins').textContent = me.coins != null ? me.coins + ' ₸' : '';
-    if (me.stats) $('myStats').textContent = `Ойын: ${me.stats.games} · Жеңіс: ${me.stats.wins} · Дурак: ${me.stats.losses}`;
-    else if (me.guest && wsReady) $('myStats').textContent = 'Ойнау үшін ботты Telegram-да ашыңыз: @durak_oiyn_kz_bot';
-    else if (!wsReady) $('myStats').textContent = 'Серверге қосылуда…';
+    if (me.stats) $('myStats').textContent = t('Ойын: {0} · Жеңіс: {1} · Дурак: {2}', me.stats.games, me.stats.wins, me.stats.losses);
+    else if (me.guest && wsReady) $('myStats').textContent = t('Ойнау үшін ботты Telegram-да ашыңыз: @durak_oiyn_kz_bot');
+    else if (!wsReady) $('myStats').textContent = t('Серверге қосылуда…');
+    $('dailyBtn').classList.toggle('hidden', !me.daily || me.guest);
+    $('dailyBtn').textContent = t('🎁 Күнделікті бонусты алу: +{0} ₸', me.dailyAmount);
+    $('refBtn').textContent = t('📨 Досты шақыру (+{0} ₸)', me.refBonus);
+    $('adminBtn').classList.toggle('hidden', !me.admin);
   }
+  function roomTags(r) {
+    const tags = [[r.bet + ' ₸', 'gold'], [t(r.transfer ? 'перевод' : 'подкидной'), '']];
+    if (r.cheat) tags.push(['🃏 ' + t('шулер'), 'red']);
+    if (r.deck && r.deck !== 36) tags.push([t('{0} карта', r.deck), '']);
+    if (r.turn && r.turn !== 30) tags.push(['⏱ ' + r.turn + 'с', '']);
+    const d = document.createElement('div'); d.className = 'tags';
+    tags.forEach(([x, c]) => { const s = document.createElement('span'); s.className = 'tag ' + c; s.textContent = x; d.appendChild(s); });
+    return d;
+  }
+  let roomsList = [];
+  function renderRooms() {
+    const el = $('roomsList'); el.innerHTML = '';
+    if (!roomsList.length) { el.innerHTML = `<div class="muted" style="text-align:center">${t('Ашық бөлме жоқ — өзіңіз құрыңыз!')}</div>`; return; }
+    roomsList.forEach(r => {
+      const row = document.createElement('div'); row.className = 'roomrow';
+      const av = document.createElement('div'); av.className = 'avatar'; av.style.cssText = 'width:36px;height:36px;font-size:14px;padding:2px'; setAvatar(av, r.host, r.code, null);
+      const info = document.createElement('div'); info.className = 'rinfo';
+      const nm = document.createElement('div'); nm.className = 'rname'; nm.textContent = r.host;
+      info.appendChild(nm); info.appendChild(roomTags(r));
+      const cnt = document.createElement('div'); cnt.className = 'rcount'; cnt.textContent = r.players + '/' + r.max;
+      row.append(av, info, cnt);
+      row.onclick = () => { Sound.play('click'); $('menuErr').textContent = ''; send({ t: 'join', code: r.code }); };
+      el.appendChild(row);
+    });
+  }
+  function menuVisible() { return !$('menu').classList.contains('hidden'); }
+  setInterval(() => { if (menuVisible() && wsReady && !room) send({ t: 'rooms' }, true); }, 5000);
 
   // ====================== ОНЛАЙН ======================
   let ws = null, wsReady = false, room = null, mySeat = -1, result = null, pendingJoin = null, retry = null;
@@ -389,38 +779,67 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     try { ws = new WebSocket(wsUrl()); } catch (e) { return; }
     ws.onopen = () => {
       wsReady = true;
-      ws.send(JSON.stringify({ t: 'hello', initData: tg ? tg.initData : '', guestId, name: myName }));
+      ws.send(JSON.stringify({ t: 'hello', initData: tg ? tg.initData : '', guestId, name: myName, ref: startRef }));
       if (room && mode === 'online') ws.send(JSON.stringify({ t: 'join', code: room.code }));
       else if (pendingJoin) { ws.send(JSON.stringify({ t: 'join', code: pendingJoin })); pendingJoin = null; }
+      ws.send(JSON.stringify({ t: 'rooms' }));
       renderMenu();
     };
     ws.onmessage = e => onServer(JSON.parse(e.data));
     ws.onclose = () => { wsReady = false; renderMenu(); clearTimeout(retry); retry = setTimeout(connect, 2000); };
   }
-  const send = m => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); else toast('Серверге қосылуда, сәл күтіңіз…'); };
+  const send = (m, quiet) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); else if (!quiet) toast(t('Серверге қосылуда, сәл күтіңіз…')); };
 
+  const BONUS_TEXT = { daily: '🎁 Күнделікті бонус: +{0} ₸', rescue: '🆘 Ақшаңыз таусылды — көмек: +{0} ₸', ref: '🎉 Шақыру бойынша келдіңіз: +{0} ₸!', refby: '🎉 {1} сіздің шақыруыңызбен келді: +{0} ₸!' };
   function onServer(m) {
     if (m.t === 'me') {
       Object.assign(me, m); if (m.bets) me.bets = m.bets;
       renderMenu(); updateCoins();
+    } else if (m.t === 'bonus') {
+      me.coins = m.coins; renderMenu(); updateCoins();
+      toast(t(BONUS_TEXT[m.kind] || '+{0} ₸', m.amount, m.name || '')); Sound.play('coin'); notifyH('success');
     } else if (m.t === 'joined') {
+      if (!room || room.code !== m.code) { chatMsgs = (m.chat || []).slice(); unread = 0; updateUnread(); }
       mode = 'online';
+    } else if (m.t === 'chat') {
+      onChat(m);
     } else if (m.t === 'left') {
+      closeChat(); chatMsgs = []; unread = 0; updateUnread();
       room = null; mode = null; V = null; $('game').classList.add('hidden'); showScreen('menu');
     } else if (m.t === 'error') {
-      if (!room) $('menuErr').textContent = m.msg;
-      toast(m.msg);
+      const msg = tServer(m.msg);
+      if (!room) $('menuErr').textContent = msg;
+      toast(msg);
+    } else if (m.t === 'rooms') {
+      roomsList = m.list || []; renderRooms();
     } else if (m.t === 'top') {
       const list = $('topList'); list.innerHTML = '';
-      if (!m.list.length) list.innerHTML = '<div class="muted" style="text-align:center">Әзірге бос</div>';
-      m.list.forEach((p, i) => list.appendChild(prow(p.name, p.name, `${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'}`, `${p.coins} ₸`, '')));
+      document.querySelectorAll('#topTabs button').forEach(b => b.classList.toggle('on', b.dataset.scope === m.scope));
+      if (!m.list.length) list.innerHTML = `<div class="muted" style="text-align:center">${t('Әзірге бос')}</div>`;
+      m.list.forEach((p, i) => list.appendChild(prow(p.name + (p.id === me.id ? ' (' + t('сіз') + ')' : ''), p.id || p.name, `${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'}`, `${p.coins} ₸`, '', p.photo)));
       showScreen('topScreen');
+    } else if (m.t === 'profile') {
+      renderProfile(m.data);
+    } else if (m.t === 'admin_stats') {
+      const st = m.stats, el = $('aStats'); el.innerHTML = '';
+      [['Ойыншылар', st.players], ['Онлайн', st.online], ['Бөлмелер', st.rooms], ['Ойнап жатыр', st.playing], ['Барлық ойын', st.games], ['24 сағатта', st.gamesToday]].forEach(([k, v]) => el.appendChild(statEl(v, t(k))));
+      el.appendChild(statEl(st.coins + ' ₸', t('Жалпы ақша')));
+    } else if (m.t === 'admin_list') {
+      renderAdminList(m.list);
+    } else if (m.t === 'admin_done') {
+      const row = document.querySelector(`.arow[data-id="${m.id}"]`);
+      if (row) row.querySelector('.c').textContent = m.coins + ' ₸';
+      toast(t('Сақталды: {0} → {1} ₸', row ? row.dataset.name : m.id, m.coins)); Sound.play('coin');
+      if (m.id === me.id) { me.coins = m.coins; renderMenu(); updateCoins(); }
+    } else if (m.t === 'emote') {
+      showEmote(m.seat, m.i);
     } else if (m.t === 'state') {
       if (mode !== 'online') mode = 'online';
       const prevGame = V;
       room = m.room; mySeat = m.seat; result = m.result; turnMs = m.turnMs || 30000;
-      names = room.players.map((p, i) => i === mySeat ? p.name + ' (сіз)' : p.name);
+      names = room.players.map((p, i) => i === mySeat ? p.name + ' (' + t('сіз') + ')' : p.name);
       ids = room.players.map(p => p.id);
+      photos = room.players.map(p => p.photo);
       deadline = m.timeLeft != null ? performance.now() + m.timeLeft : null;
       if (!m.view) {
         V = null; $('game').classList.add('hidden'); renderLobby(); showScreen('lobby'); return;
@@ -430,38 +849,191 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
       V = m.view;
       $('game').classList.remove('hidden');
       render();
-      if (V.over) showResult(); else showScreen(null);
-      if (V.pending && V.pending.seats.includes(mySeat) && !(prevGame && prevGame.pending && prevGame.pending.seats.includes(mySeat))) haptic('medium');
+      if (V.over) { if (!prevGame || !prevGame.over) showResult(true); else showResult(false); } else showScreen(null);
+      if (V.pending && V.pending.seats.includes(mySeat) && !(prevGame && prevGame.pending && prevGame.pending.seats.includes(mySeat))) { haptic('medium'); if (prevGame) Sound.play('turn'); }
+      if (V.last && prevGame && V.last !== prevGame.last && V.seq !== prevGame.seq && (V.last.type === 'caught' || V.last.type === 'falsecatch')) {
+        Sound.play(V.last.type === 'caught' ? 'alarm' : 'click');
+        if (V.last.type === 'caught') flashStamp(t('АЛДАДЫ!'), 'caught');
+      }
     }
   }
 
   function renderLobby() {
     $('lobbyCode').textContent = room.code;
-    $('lobbyInfo').textContent = `${room.players.length} / ${room.max} ойыншы · ставка ${room.bet} ₸ · перевод ${room.transfer ? 'бар' : 'жоқ'}`;
+    const tg2 = $('lobbyTags'); tg2.innerHTML = ''; tg2.appendChild(roomTags(room)); tg2.firstChild.style.justifyContent = 'center';
+    $('lobbyInfo').textContent = t('{0} / {1} ойыншы · ставка {2} ₸', room.players.length, room.max, room.bet);
     const list = $('lobbyList'); list.innerHTML = '';
-    room.players.forEach((p, i) => list.appendChild(prow(p.name + (i === mySeat ? ' (сіз)' : ''), p.id, p.id === room.host ? '👑' : '', p.online ? '' : 'офлайн', '')));
-    for (let i = room.players.length; i < room.max; i++) { const d = document.createElement('div'); d.className = 'p'; d.innerHTML = '<span class="muted">Бос орын…</span>'; list.appendChild(d); }
+    room.players.forEach((p, i) => list.appendChild(prow(p.name + (i === mySeat ? ' (' + t('сіз') + ')' : ''), p.id, p.id === room.host ? '👑' : '', p.online ? (p.coins != null ? p.coins + ' ₸' : '') : t('офлайн'), '', p.photo)));
+    for (let i = room.players.length; i < room.max; i++) { const d = document.createElement('div'); d.className = 'p'; d.innerHTML = `<span class="muted">${t('Бос орын…')}</span>`; list.appendChild(d); }
     const host = room.host === me.id;
     $('startBtn').classList.toggle('hidden', !host);
     $('startBtn').disabled = room.players.length < 2;
     $('lobbyHint').textContent = host
-      ? (room.players.length < 2 ? 'Кемінде 2 ойыншы керек' : 'Бөлме толса, ойын өзі басталады')
-      : 'Бөлме иесі бастағанша күтіңіз…';
+      ? t(room.players.length < 2 ? 'Кемінде 2 ойыншы керек' : 'Бөлме толса, ойын өзі басталады')
+      : t('Бөлме иесі бастағанша күтіңіз…');
   }
-  function prow(name, key, pre, right, cls) {
+  function prow(name, key, pre, right, cls, photo) {
     const d = document.createElement('div'); d.className = 'p';
-    const [c1, c2] = colorFor(key);
-    d.innerHTML = `<div class="avatar"><span style="--c1:${c1};--c2:${c2}">${initial(name)}</span></div><div class="nm"></div><div class="delta ${cls}"></div>`;
+    d.innerHTML = `<div class="avatar"></div><div class="nm"></div><div class="delta ${cls}"></div>`;
+    d.querySelector('.avatar').appendChild(avatarInner(name, key, photo));
     d.querySelector('.nm').textContent = (pre ? pre + ' ' : '') + name;
     d.querySelector('.delta').textContent = right || '';
     return d;
   }
-  function invite() {
-    const link = BOT_APP_LINK ? BOT_APP_LINK + '?startapp=' + room.code : location.origin + '/?room=' + room.code;
-    const text = `🃏 Дурак ойнайық! Бөлме: ${room.code} · ставка ${room.bet} ₸ · перевод ${room.transfer ? 'бар' : 'жоқ'}`;
+  function shareLink(link, text) {
     if (tg && tg.openTelegramLink) tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text));
     else if (navigator.share) navigator.share({ text, url: link }).catch(() => {});
-    else if (navigator.clipboard) { navigator.clipboard.writeText(text + '\n' + link); toast('Сілтеме көшірілді'); }
+    else if (navigator.clipboard) { navigator.clipboard.writeText(text + '\n' + link); toast(t('Сілтеме көшірілді')); }
+  }
+  function invite() {
+    const refPart = me.id && !me.guest ? '_' + me.id : '';
+    const link = BOT_APP_LINK ? BOT_APP_LINK + '?startapp=' + room.code + refPart : location.origin + '/?room=' + room.code;
+    shareLink(link, t('🃏 Дурак ойнайық! Бөлме: {0} · ставка {1} ₸', room.code, room.bet) + (room.transfer ? ' · ↪' : '') + (room.cheat ? ' · 🃏' : ''));
+  }
+  function inviteFriend() {
+    const link = BOT_APP_LINK + (me.id && !me.guest ? '?startapp=ref' + me.id : '');
+    shareLink(link, t('🃏 Дурак ойнайық! Сілтеме арқылы кірсең, екеумізге +{0} ₸ бонус', me.refBonus));
+  }
+
+  // ---------- Профиль ----------
+  function statEl(v, label) { const d = document.createElement('div'); d.className = 'stat'; d.innerHTML = '<b></b><span></span>'; d.firstChild.textContent = v; d.lastChild.textContent = label; return d; }
+  function renderProfile(data) {
+    const p = data && data.player;
+    setAvatar($('pAvatar'), me.name || myName, me.id || myName, me.photo || (tgUser && tgUser.photo_url));
+    $('pName').textContent = me.name || myName;
+    $('pCoins').textContent = p ? p.coins + ' ₸' : '';
+    const st = $('pStats'); st.innerHTML = '';
+    if (p) {
+      const rate = p.games ? Math.round(p.wins / p.games * 100) : 0;
+      [[p.games, 'Ойын'], [p.wins, 'Жеңіс'], [p.losses, 'Дурак'], [rate + '%', 'Жеңіс %'], [data.invited, 'Шақырған'],
+       [(data.recent || []).reduce((a, r) => a + r.delta, 0), 'Ұтыс']].forEach(([v, k]) => st.appendChild(statEl(v, t(k))));
+      st.lastChild.querySelector('span').textContent += ' (10)';
+    }
+    const h = $('pHist'); h.innerHTML = '';
+    const rec = (data && data.recent) || [];
+    if (!rec.length) h.innerHTML = `<div class="muted" style="text-align:center">${t('Әлі ойнаған жоқсыз')}</div>`;
+    rec.forEach(r => {
+      const d = document.createElement('div'); d.className = 'hist';
+      const dt = new Date(r.at), when = dt.toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'kk-KZ', { day: '2-digit', month: '2-digit' }) + ' ' + dt.toTimeString().slice(0, 5);
+      d.innerHTML = '<span></span><span></span><span class="d"></span>';
+      d.children[0].textContent = (r.durak ? '🃏 ' : '🏆 ') + when;
+      d.children[1].textContent = t('{0} ойыншы · {1} ₸', r.n, r.bet);
+      d.children[2].textContent = (r.delta > 0 ? '+' : '') + r.delta + ' ₸';
+      d.children[2].classList.add(r.delta > 0 ? 'plus' : r.delta < 0 ? 'minus' : 'z');
+      h.appendChild(d);
+    });
+    $('pInvite').textContent = t('📨 Досты шақыру (+{0} ₸)', me.refBonus);
+    showScreen('profileScreen');
+  }
+
+  // ---------- Баптаулар ----------
+  function renderSettings() {
+    seg($('langSeg'), ['kk', 'ru'], lang, v => v === 'kk' ? 'Қазақша' : 'Русский', v => { lang = v; store.set('durakLang', v); applyLang(); renderSettings(); renderMenu(); renderRooms(); });
+    seg($('soundSeg'), [true, false], Sound.on, v => t(v ? 'Қосулы' : 'Өшірулі'), v => { Sound.set(v); renderSettings(); });
+    const bs = $('backSw'); bs.innerHTML = '';
+    BACKS.forEach(x => {
+      const d = document.createElement('div'); d.className = 'sw' + (x === backStyle ? ' on' : '');
+      const prev = backStyle; backStyle = x; applyTheme();
+      d.style.background = getComputedStyle(document.body).getPropertyValue('--back'); d.style.borderColor = getComputedStyle(document.body).getPropertyValue('--back-edge');
+      backStyle = prev;
+      d.onclick = () => { backStyle = x; store.set('durakBack', x); applyTheme(); renderSettings(); Sound.play('deal'); };
+      bs.appendChild(d);
+    });
+    applyTheme();
+    const fs = $('feltSw'); fs.innerHTML = '';
+    Object.entries(FELTS).forEach(([x, c]) => {
+      const d = document.createElement('div'); d.className = 'sw round' + (x === feltStyle ? ' on' : '');
+      d.style.background = `radial-gradient(circle at 40% 35%, ${c}, #000 140%)`;
+      d.onclick = () => { feltStyle = x; store.set('durakFelt', x); applyTheme(); renderSettings(); Sound.play('click'); };
+      fs.appendChild(d);
+    });
+    showScreen('settingsScreen');
+  }
+
+  // ---------- Әкімші ----------
+  function renderAdminList(list) {
+    const el = $('aList'); el.innerHTML = '';
+    if (!list.length) el.innerHTML = `<div class="muted" style="text-align:center">${t('Табылмады')}</div>`;
+    list.forEach(p => {
+      const r = document.createElement('div'); r.className = 'arow'; r.dataset.id = p.tg_id; r.dataset.name = p.name;
+      r.innerHTML = `<div class="top"><div class="avatar" style="width:32px;height:32px;font-size:13px;padding:2px"></div><div class="nm"></div><div class="c"></div></div>
+        <div class="sub"></div><div class="ctl"><input type="number" inputmode="numeric" value="500"><button class="m">－</button><button>＋</button></div>`;
+      r.querySelector('.avatar').appendChild(avatarInner(p.name, p.tg_id, p.photo));
+      r.querySelector('.nm').textContent = p.name;
+      r.querySelector('.c').textContent = p.coins + ' ₸';
+      r.querySelector('.sub').textContent = (p.username ? '@' + p.username + ' · ' : '') + 'id ' + p.tg_id + ' · ' + t('Ойын') + ' ' + p.games + ' · ' + t('Жеңіс') + ' ' + p.wins;
+      const inp = r.querySelector('input');
+      const go = sign => { const v = Math.abs(Math.trunc(Number(inp.value))); if (!v) return toast(t('Соманы дұрыс жазыңыз')); send({ t: 'admin_coins', id: p.tg_id, delta: sign * v }); };
+      r.querySelector('button.m').onclick = () => go(-1);
+      r.querySelector('button:not(.m)').onclick = () => go(1);
+      el.appendChild(r);
+    });
+  }
+  function openAdmin() { $('aStats').innerHTML = ''; send({ t: 'admin_stats' }); send({ t: 'admin_search', q: $('aQuery').value }); showScreen('adminScreen'); }
+
+  // ---------- Чат ----------
+  let chatMsgs = [], chatOpen = false, unread = 0;
+  const QUICK = ['Сәлем!', 'Сәттілік!', 'Жылдамырақ!', 'Жақсы жүріс!', 'Тағы бір ойын?', 'Рахмет, жақсы ойын!', 'Күте тұрыңдар'];
+  function renderChat() {
+    const list = $('chatList'); list.innerHTML = '';
+    if (!chatMsgs.length) list.innerHTML = `<div class="chatempty">${t('Әзірге хабар жоқ. Бірінші болып жазыңыз!')}</div>`;
+    chatMsgs.forEach(m => {
+      const d = document.createElement('div'); d.className = 'msg' + (m.id === me.id ? ' mine' : '');
+      const [c1] = colorFor(m.id);
+      d.innerHTML = '<div class="who"></div><span class="tx"></span><span class="tm"></span>';
+      d.querySelector('.who').textContent = m.id === me.id ? '' : m.name; d.querySelector('.who').style.color = c1;
+      if (m.id === me.id) d.querySelector('.who').remove();
+      d.querySelector('.tx').textContent = m.text;
+      d.querySelector('.tm').textContent = new Date(m.at).toTimeString().slice(0, 5);
+      list.appendChild(d);
+    });
+    list.scrollTop = list.scrollHeight;
+    const q = $('chatQuick'); q.innerHTML = '';
+    QUICK.forEach(x => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t(x); b.onclick = () => send({ t: 'chat', text: t(x) }); q.appendChild(b); });
+  }
+  function updateUnread() { $('chatUnread').textContent = unread > 9 ? '9+' : unread; $('chatUnread').classList.toggle('hidden', !unread); }
+  function openChat() { chatOpen = true; unread = 0; updateUnread(); renderChat(); $('chatPanel').classList.remove('hidden'); $('emoPop').classList.add('hidden'); }
+  function closeChat() { chatOpen = false; $('chatPanel').classList.add('hidden'); $('chatInput').blur(); }
+  function onChat(m) {
+    chatMsgs.push(m); if (chatMsgs.length > 60) chatMsgs.shift();
+    if (chatOpen) renderChat();
+    else if (m.id !== me.id) { unread++; updateUnread(); }
+    if (m.id !== me.id) { Sound.play('pop'); haptic('light'); }
+    // Ойыншының басының үстінде көрсету
+    const host = m.seat === mySeat ? $('meBubble') : document.querySelector(`.seat[data-seat="${m.seat}"]`);
+    if (host && !$('game').classList.contains('hidden')) {
+      host.querySelectorAll('.bubble').forEach(b => b.remove());
+      const b = document.createElement('div'); b.className = 'bubble chatb';
+      b.textContent = m.text.length > 60 ? m.text.slice(0, 58) + '…' : m.text;
+      host.appendChild(b); setTimeout(() => b.remove(), 4100);
+    }
+  }
+
+  // ---------- Смайликтер ----------
+  const EMOTES = ['😂', '😎', '😡', '😭', '👍', '🔥', '🤔', '😱', 'Жылдамырақ!', 'Жақсы жүріс!', 'Сәттілік!', 'Алдадың!'];
+  function buildEmotes() {
+    const pop = $('emoPop'); pop.innerHTML = '';
+    EMOTES.forEach((e, i) => {
+      const b = document.createElement('button'); const txt = e.length > 3;
+      b.className = txt ? 'txt' : ''; b.textContent = txt ? t(e) : e;
+      b.onclick = () => { send({ t: 'emote', i }); pop.classList.add('hidden'); };
+      pop.appendChild(b);
+    });
+  }
+  function showEmote(seat, i) {
+    const e = EMOTES[i]; if (!e) return;
+    const host = seat === mySeat ? $('meBubble') : document.querySelector(`.seat[data-seat="${seat}"]`);
+    if (!host) return;
+    host.querySelectorAll('.bubble').forEach(b => b.remove());
+    const b = document.createElement('div'); const txt = e.length > 3;
+    b.className = 'bubble' + (txt ? '' : ' big'); b.textContent = txt ? t(e) : e;
+    host.appendChild(b); setTimeout(() => b.remove(), 2700);
+    Sound.play('pop');
+  }
+  function flashStamp(text, cls) {
+    const felt = document.querySelector('.felt'); if (!felt) return;
+    const st = document.createElement('div'); st.className = 'stamp ' + cls; st.textContent = text;
+    felt.appendChild(st); setTimeout(() => st.remove(), 1600);
   }
 
   // ====================== ӘРЕКЕТТЕР ======================
@@ -478,26 +1050,29 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     if (pl.out) return {};
     if (s === V.defender) {
       if (V.taking || !unbeaten()) return {};
-      const t = targetIdx();
-      return { beat: t >= 0 && D.beatsT(V.trump, V.table[t].a, c), transfer: !!V.transferOn && D.canTransferT(V.table, c, V.nextDefCount) };
+      const ti = targetIdx();
+      const honest = ti >= 0 && D.beatsT(V.trump, V.table[ti].a, c);
+      return { beat: honest || (V.cheatOn && ti >= 0), cheat: !honest && !!V.cheatOn, transfer: !!V.transferOn && D.canTransferT(V.table, c, V.nextDefCount) };
     }
     if (!V.table.length) return { add: s === V.attacker };
-    return { add: D.canAddT(V.table, V.players[V.defender].count, c) };
+    const honest = D.canAddT(V.table, V.players[V.defender].count, c);
+    return { add: honest || (!!V.cheatOn && D.roomOnTable(V.table, V.players[V.defender].count)), cheat: !honest && !!V.cheatOn };
   }
   // Карта таңдау: жабуға да, перевод жасауға да болатын кезде
   let selCard = null;
   const handCard = k => V && V.hand.find(c => D.key(c) === k);
   function onCardTap(c, el) {
     const o = cardOptions(c), k = D.key(c);
-    if (o.add) return act({ type: 'card', card: c });
+    if (o.add && !o.cheat) return act({ type: 'card', card: c });
     if (o.transfer) { selCard = selCard === k ? null : k; render(); haptic('light'); return; } // қорапқа салу керек
-    if (o.beat) return act({ type: 'card', card: c, target: targetIdx() });
-    if (meIdx() === V.defender && V.table.length && !V.taking && V.closing == null) toast('Бұл картамен жабуға болмайды');
+    if (o.beat && !o.cheat) return act({ type: 'card', card: c, target: targetIdx() });
+    if (o.cheat && (o.add || o.beat)) { toast(t('Алдау үшін картаны үстелге сүйреңіз')); return; } // кездейсоқ алдап қоймас үшін — тек сүйреп
+    if (meIdx() === V.defender && V.table.length && !V.taking && V.closing == null) toast(t('Бұл картамен жабуға болмайды'));
   }
   function onBoxTap() {
     const c = selCard && handCard(selCard);
     if (c && cardOptions(c).transfer) return act({ type: 'transfer', card: c });
-    toast('Сол мәндегі картаны осы қорапқа сүйреңіз немесе таңдап, қорапты басыңыз');
+    toast(t('Сол мәндегі картаны осы қорапқа сүйреңіз немесе таңдап, қорапты басыңыз'));
   }
 
   // ====================== СҮЙРЕП ЛАҚТЫРУ ======================
@@ -515,9 +1090,9 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
       const pairs = [...document.querySelectorAll('#table .pair')];
       for (let i = 0; i < pairs.length; i++) {
         const p = V.table[i];
-        if (p && !p.d && inRect(pairs[i].getBoundingClientRect(), x, y, 8) && D.beatsT(V.trump, p.a, d.c)) return { type: 'card', card: d.c, target: i, hot: pairs[i] };
+        if (p && !p.d && inRect(pairs[i].getBoundingClientRect(), x, y, 8) && (V.cheatOn || D.beatsT(V.trump, p.a, d.c))) return { type: 'card', card: d.c, target: i, hot: pairs[i] };
       }
-      if (inRect(felt, x, y) || fling) { const t = targetIdx(); if (t >= 0 && D.beatsT(V.trump, V.table[t].a, d.c)) return { type: 'card', card: d.c, target: t, hot: document.querySelector('.felt') }; }
+      if (inRect(felt, x, y) || fling) { const ti = targetIdx(); if (ti >= 0 && (V.cheatOn || D.beatsT(V.trump, V.table[ti].a, d.c))) return { type: 'card', card: d.c, target: ti, hot: document.querySelector('.felt') }; }
     }
     if (o.transfer && !o.beat && box && fling) return { type: 'transfer', card: d.c, hot: box };
     if (o.add && (inRect(felt, x, y) || fling)) return { type: 'card', card: d.c, hot: document.querySelector('.felt') };
@@ -595,26 +1170,28 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
   function seatOrder() { const n = V.n, s = meIdx(), r = []; for (let i = 1; i < n; i++) r.push((s + i) % n); return r; }
 
   function statusText() {
-    const s = meIdx(), nm = i => (i === s ? 'Сіз' : (names[i] || 'Ойыншы').replace(' (сіз)', ''));
-    if (V.over) return 'Ойын аяқталды';
-    if (V.players[s].out) return 'Сіз карталардан құтылдыңыз! Қалғандарын күтеміз…';
-    if (V.closing != null) return V.closing ? (V.defender === s ? 'Сіз карталарды аласыз' : nm(V.defender) + ' карталарды алады') : 'Бито! ✓';
-    if (selCard && s === V.defender) return 'Перевод үшін ↪ қорапты басыңыз немесе картаны соған сүйреңіз';
+    const s = meIdx(), nm = i => (i === s ? t('Сіз') : (names[i] || t('Ойыншы')).replace(' (' + t('сіз') + ')', ''));
+    if (V.over) return t('Ойын аяқталды');
+    if (V.players[s].out) return t('Сіз карталардан құтылдыңыз! Қалғандарын күтеміз…');
+    if (V.closing != null) return V.closing ? (V.defender === s ? t('Сіз карталарды аласыз') : t('{0} карталарды алады', nm(V.defender))) : t('Бито! ✓');
+    if (selCard && s === V.defender) return t('Перевод үшін ↪ қорапты басыңыз немесе картаны соған сүйреңіз');
     const ub = unbeaten();
     const lastT = V.last && V.last.type;
     let pre = '';
-    if (!V.table.length && lastT === 'bito') pre = 'Бито. ';
-    if (!V.table.length && lastT === 'took') pre = nm(V.last.seat) + (V.last.seat === s ? ' алдыңыз. ' : ' алды. ');
-    if (lastT === 'transfer' && V.table.length) pre = '↪ ' + nm(V.last.seat) + ' перевод жасады. ';
-    if (!V.table.length) return pre + (V.attacker === s ? 'Сіздің жүрісіңіз — карта тастаңыз' : nm(V.attacker) + ' жүреді…');
+    if (!V.table.length && lastT === 'bito') pre = t('Бито. ');
+    if (!V.table.length && lastT === 'took') pre = V.last.seat === s ? t('{0} алдыңыз. ', nm(V.last.seat)) : t('{0} алды. ', nm(V.last.seat));
+    if (lastT === 'transfer' && V.table.length) pre = t('↪ {0} перевод жасады. ', nm(V.last.seat));
+    if (lastT === 'caught') pre = t('🚨 {0} алдап ұсталды! ', nm(V.last.seat));
+    if (lastT === 'falsecatch') pre = t('{0} бекер айыптады. ', nm(V.last.seat));
+    if (!V.table.length) return pre + (V.attacker === s ? t('Сіздің жүрісіңіз — карта тастаңыз') : t('{0} жүреді…', nm(V.attacker)));
     if (s === V.defender) {
-      if (V.taking) return 'Сіз аласыз — қалғандары лақтыруда…';
-      if (ub) return pre + (V.transferOn ? 'Жабыңыз, перевод жасаңыз немесе «Аламын»' : 'Жабыңыз немесе «Аламын»');
-      return 'Жаптыңыз! Басқалар лақтыра ма…';
+      if (V.taking) return pre + t('Сіз аласыз — қалғандары лақтыруда…');
+      if (ub) return pre + t(V.transferOn ? 'Жабыңыз, перевод жасаңыз немесе «Аламын»' : 'Жабыңыз немесе «Аламын»');
+      return pre + t('Жаптыңыз! Басқалар лақтыра ма…');
     }
-    if (V.taking) return nm(V.defender) + ' алады — лақтырыңыз немесе «Алсын»';
-    if (ub) return pre + nm(V.defender) + ' қорғануда…';
-    return 'Жабылды — лақтырыңыз немесе «Бито»';
+    if (V.taking) return pre + t('{0} алады — лақтырыңыз немесе «Алсын»', nm(V.defender));
+    if (ub) return pre + t('{0} қорғануда…', nm(V.defender));
+    return pre + t('Жабылды — лақтырыңыз немесе «Бито»');
   }
 
   // Анимация үшін алдыңғы жағдай
@@ -627,7 +1204,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     if (drag && drag.moved) { renderLater = true; return; } // сүйреп жатқанда қолды қайта салмаймыз
     if (selCard && !handCard(selCard)) selCard = null;
     updateCoins();
-    $('roomPill').textContent = `#${room.code} · ${room.bet}₸` + (V.transferOn ? ' · ↪' : '');
+    $('roomPill').textContent = `#${room.code} · ${room.bet}₸` + (V.transferOn ? ' · ↪' : '') + (V.cheatOn ? ' · 🃏' : '') + (V.deckSize && V.deckSize !== 36 ? ' · ' + V.deckSize : '');
     // --- алдыңғы орындар ---
     const oldRects = {};
     document.querySelectorAll('#table .card, #hand .card').forEach(el => { oldRects[el.dataset.k] = { r: el.getBoundingClientRect(), t: el.style.transform, inHand: !!el.closest('#hand') }; });
@@ -637,16 +1214,18 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     const deckR = $('deck').getBoundingClientRect();
 
     // --- қарсыластар ---
-    const opps = $('opps'); opps.innerHTML = '';
+    const opps = $('opps'); const newOpps = [];
     const pend = V.pending ? V.pending.seats : [];
     seatOrder().forEach(i => {
       const p = V.players[i];
       const el = document.createElement('div'); el.className = 'seat' + (p.out ? ' out' : ''); el.dataset.seat = i;
-      const [c1, c2] = colorFor(ids[i] || i);
-      const nm = (names[i] || 'Ойыншы');
+      const nm = (names[i] || t('Ойыншы'));
       const offline = mode === 'online' && room && room.players[i] && !room.players[i].online;
-      el.innerHTML = `<div class="avatar" data-ring="${i}"><span style="--c1:${c1};--c2:${c2}">${initial(nm)}</span></div>
+      el.innerHTML = `<div class="avatar" data-ring="${i}"></div>
         <div class="badges"></div><div class="name"></div><div class="mini-fan"></div><div class="chip"></div>` + (offline ? '<div class="offline-dot"></div>' : '');
+      el.querySelector('.avatar').appendChild(avatarInner(nm, ids[i] || i, photos[i]));
+      const oldSeat = document.querySelector(`.seat[data-seat="${i}"] .bubble`);
+      if (oldSeat) el.appendChild(oldSeat);
       el.querySelector('.name').textContent = nm;
       const b = el.querySelector('.badges');
       if (p.attacker && !p.out) b.innerHTML += '<span class="badge">⚔️</span>';
@@ -655,9 +1234,10 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
       const shown = Math.min(p.count, 7);
       for (let k = 0; k < shown; k++) { const c = document.createElement('div'); c.className = 'b'; const step = shown > 1 ? Math.min(8, 46 / (shown - 1)) : 0; c.style.left = ((64 - 17 - step * (shown - 1)) / 2 + k * step) + 'px'; c.style.transform = `rotate(${(k - (shown - 1) / 2) * 7}deg)`; fan.appendChild(c); }
       if (p.count) { const n = document.createElement('div'); n.className = 'n'; n.textContent = p.count; fan.appendChild(n); }
-      el.querySelector('.chip').textContent = p.out ? (V.over && V.over.durak === i ? 'ДУРАК' : '✓ шықты') : (p.passed ? 'бито' : (V.taking && p.defender ? 'алады' : ''));
-      opps.appendChild(el);
+      el.querySelector('.chip').textContent = p.out ? t(V.over && V.over.durak === i ? 'ДУРАК' : '✓ шықты') : (p.passed ? t('бито') : (V.taking && p.defender ? t('алады') : ''));
+      newOpps.push(el);
     });
+    opps.innerHTML = ''; newOpps.forEach(e => opps.appendChild(e));
 
     // --- колода ---
     const dk = $('deck'); dk.innerHTML = '';
@@ -670,7 +1250,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     }
     const onTable = V.table.reduce((a, p) => a + (p.d ? 2 : 1), 0);
     const inHands = V.players.reduce((a, p) => a + p.count, 0);
-    $('discard').classList.toggle('hidden', 36 - V.deckCount - onTable - inHands <= 0);
+    $('discard').classList.toggle('hidden', (V.deckSize || 36) - V.deckCount - onTable - inHands <= 0);
 
     // --- үстел ---
     const tb = $('table'); tb.innerHTML = '';
@@ -700,7 +1280,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     // Перевод қорабы: перевод жасауға болатын карта болса шығады
     if (s === V.defender && V.transferOn && V.closing == null && !V.taking && V.hand.some(c => cardOptions(c).transfer)) {
       const box = document.createElement('div'); box.className = 'tbox'; box.id = 'tbox';
-      box.innerHTML = '<div><span class="ar">↪</span>ПЕРЕВОД</div>';
+      box.innerHTML = `<div><span class="ar">↪</span>${t('ПЕРЕВОД')}</div>`;
       box.onclick = onBoxTap;
       tb.appendChild(box);
     }
@@ -711,9 +1291,9 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
       if (V.closing != null) {
         const st = document.createElement('div');
         st.className = 'stamp ' + (V.closing ? 'take' : 'bito');
-        st.textContent = V.closing ? 'АЛАДЫ' : 'БИТО';
+        st.textContent = t(V.closing ? 'АЛАДЫ' : 'БИТО');
         felt.appendChild(st);
-        haptic('medium');
+        haptic('medium'); Sound.play(V.closing ? 'take' : 'bito');
       }
       prevClosing = V.closing;
     }
@@ -729,26 +1309,30 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     H.forEach((c, i) => {
       const o = cardOptions(c);
       const ok = o.add || o.beat || o.transfer;
-      const el = cardEl(c, (c.s === V.trump ? 'trumpmark ' : '') + (selCard === D.key(c) ? 'sel ' : '') + (ok ? 'playable' : (active && (V.table.length || s === V.attacker) ? 'dim' : '')));
+      const honestOk = ok && !o.cheat || o.transfer;
+      const el = cardEl(c, (c.s === V.trump ? 'trumpmark ' : '') + (selCard === D.key(c) ? 'sel ' : '') + (honestOk ? 'playable' : (ok ? '' : (active && (V.table.length || s === V.attacker) ? 'dim' : ''))));
       const off = i - (n - 1) / 2;
       const rot = off * Math.min(5, 34 / Math.max(n, 1));
       const lift = Math.abs(off) * Math.abs(off) * 0.9;
       el.style.left = (left0 + i * gap) + 'px';
-      el.style.transform = `translateY(${lift - (ok ? 14 : 0) - (selCard === D.key(c) ? 12 : 0)}px) rotate(${rot}deg)`;
+      el.style.transform = `translateY(${lift - (honestOk ? 14 : 0) - (selCard === D.key(c) ? 12 : 0)}px) rotate(${rot}deg)`;
       el.style.zIndex = i + 1;
       attachDrag(el, c);
       hand.appendChild(el);
       if (!prevHand.has(D.key(c))) newHand.push({ el, i });
     });
     const meP = V.players[s];
-    $('meLabel').textContent = meP.out ? '✓ Сіз ойыннан шықтыңыз' : (s === V.attacker ? '⚔️ Сіз шабуылдайсыз' : s === V.defender ? '🛡 Сіз қорғанасыз' : (V.table.length ? 'Лақтыруға болады' : ''));
+    $('meLabel').textContent = t(meP.out ? '✓ Сіз ойыннан шықтыңыз' : (s === V.attacker ? '⚔️ Сіз шабуылдайсыз' : s === V.defender ? '🛡 Сіз қорғанасыз' : (V.table.length ? 'Лақтыруға болады' : '')));
 
     // --- батырмалар ---
     const passBtn = $('passBtn'), takeBtn = $('takeBtn');
     const canPass = active && V.closing == null && s !== V.defender && V.table.length > 0 && !meP.passed;
     passBtn.classList.toggle('hidden', !canPass || (!V.taking && unbeaten() > 0));
-    passBtn.textContent = V.taking ? 'Алсын' : 'Бито';
+    passBtn.textContent = t(V.taking ? 'Алсын' : 'Бито');
+    takeBtn.textContent = t('Аламын');
     takeBtn.classList.toggle('hidden', !(active && V.closing == null && s === V.defender && !V.taking && unbeaten() > 0));
+    $('catchBtn').textContent = t('🚨 Алдады!');
+    $('catchBtn').classList.toggle('hidden', !(V.cheatOn && !V.over && V.table.length > 0));
 
     $('status').textContent = statusText();
 
@@ -778,6 +1362,8 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
       dealIn(el, from, firstRender ? k * 70 : k * 50);
     });
     if (newTable.length || gone.length) haptic('soft');
+    if (newTable.length && !firstRender) Sound.play('card');
+    if (newHand.length && !newTable.length) Sound.play('deal');
     prevKeys = new Set(V.table.flatMap(p => p.d ? [D.key(p.a), D.key(p.d)] : [D.key(p.a)]));
     prevHand = new Set(H.map(D.key));
     firstRender = false;
@@ -874,6 +1460,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
   }
 
   // ====================== ТАЙМЕР ======================
+  let lastTickSec = null;
   function tick() {
     requestAnimationFrame(tick);
     if (!V || V.over || !deadline) { $('timerbar').classList.remove('on'); document.querySelectorAll('.avatar[data-ring]').forEach(a => a.style.setProperty('--p', 0)); return; }
@@ -881,6 +1468,9 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     const pend = V.pending ? V.pending.seats : [];
     const mine = pend.includes(meIdx());
     const bar = $('timerbar'); bar.classList.toggle('on', mine);
+    const sec = Math.ceil(left / 1000);
+    if (mine && left > 0 && sec <= 5 && sec !== lastTickSec) { lastTickSec = sec; Sound.play('tick'); }
+    if (sec > 5) lastTickSec = null;
     $('timerfill').style.transform = `scaleX(${frac})`;
     $('timerfill').style.background = frac < .25 ? 'linear-gradient(90deg,#ff6b6b,#ff9a6b)' : 'linear-gradient(90deg,var(--ok),var(--gold))';
     document.querySelectorAll('.avatar[data-ring]').forEach(a => {
@@ -896,56 +1486,91 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
   }
 
   // ====================== НӘТИЖЕ ======================
-  function showResult() {
+  function showResult(fresh) {
     const s = meIdx(), o = V.over;
     const iAmDurak = o.durak === s;
     $('resEmoji').textContent = o.durak < 0 ? '🤝' : iAmDurak ? '🃏' : '🏆';
-    $('resTitle').textContent = o.durak < 0 ? 'Тең ойын!' : iAmDurak ? 'Сіз — дурак!' : 'Жеңдіңіз!';
-    if (o.durak >= 0) notifyH(iAmDurak ? 'error' : 'success');
+    $('resTitle').textContent = t(o.durak < 0 ? 'Тең ойын!' : iAmDurak ? 'Сіз — дурак!' : 'Жеңдіңіз!');
+    if (o.durak >= 0 && fresh) { notifyH(iAmDurak ? 'error' : 'success'); Sound.play(iAmDurak ? 'lose' : 'win'); }
     const list = $('resList'); list.innerHTML = '';
     const order = o.order.slice(); if (o.durak >= 0) order.push(o.durak);
     for (let i = 0; i < V.n; i++) if (!order.includes(i)) order.push(i);
     order.forEach((i, pos) => {
       const delta = result && result.deltas ? result.deltas[i] : null;
-      const right = delta ? (delta > 0 ? '+' : '') + delta + ' ₸' : (i === o.durak ? 'дурак' : '');
-      list.appendChild(prow(names[i] || '?', ids[i] || i, i === o.durak ? '🃏' : ['🥇', '🥈', '🥉', '4.', '5.'][pos] || '', right, delta > 0 ? 'plus' : delta < 0 ? 'minus' : (i === o.durak ? 'minus' : '')));
+      const right = delta ? (delta > 0 ? '+' : '') + delta + ' ₸' : (i === o.durak ? t('дурак') : '');
+      list.appendChild(prow(names[i] || '?', ids[i] || i, i === o.durak ? '🃏' : ['🥇', '🥈', '🥉', '4.', '5.'][pos] || '', right, delta > 0 ? 'plus' : delta < 0 ? 'minus' : (i === o.durak ? 'minus' : ''), photos[i]));
     });
     const host = room && room.host === me.id;
     $('againBtn').classList.toggle('hidden', !host);
-    $('againHint').textContent = host ? '' : 'Бөлме иесі жаңа ойынды бастайды…';
+    $('againHint').textContent = host ? '' : t('Бөлме иесі жаңа ойынды бастайды…');
     showScreen('resultScreen');
   }
 
   // ====================== БАТЫРМАЛАР ======================
   $('passBtn').onclick = () => act({ type: 'pass' });
   $('takeBtn').onclick = () => act({ type: 'take' });
-  $('createBtn').onclick = () => { $('menuErr').textContent = ''; send({ t: 'create', max: roomMax, bet: roomBet, transfer: roomTransfer }); };
+  $('createBtn').onclick = () => { $('menuErr').textContent = ''; Sound.play('click'); send({ t: 'create', max: roomMax, bet: roomBet, transfer: roomTransfer, cheat: roomCheat, deck: roomDeck, turn: roomTurn }); };
+  $('betOk').onclick = () => {
+    const v = Math.trunc(Number($('betInput').value));
+    if (!(v >= 10 && v <= 100000)) { toast('10 — 100000 ₸'); return; }
+    roomBet = v; customBet = false; store.set('durakBet', v); renderMenu();
+  };
+  $('betInput').onkeydown = e => { if (e.key === 'Enter') $('betOk').onclick(); };
+  $('catchBtn').onclick = () => act({ type: 'catch' });
+  $('chatBtn').onclick = $('lobbyChatBtn').onclick = () => (chatOpen ? closeChat() : openChat());
+  $('chatClose').onclick = closeChat;
+  $('chatForm').onsubmit = e => {
+    e.preventDefault();
+    const v = $('chatInput').value.trim();
+    if (!v) return;
+    send({ t: 'chat', text: v }); $('chatInput').value = '';
+  };
+  $('dailyBtn').onclick = () => { send({ t: 'daily' }); me.daily = false; renderMenu(); };
+  $('roomsRefresh').onclick = () => { send({ t: 'rooms' }); Sound.play('click'); };
+  $('profileCard').onclick = $('profileBtn').onclick = () => { if (me.guest) return toast(t('Ойнау үшін ботты Telegram ішінен ашыңыз')); send({ t: 'profile' }); };
+  $('pBack').onclick = () => showScreen('menu');
+  $('pInvite').onclick = inviteFriend;
+  $('refBtn').onclick = inviteFriend;
+  $('settingsBtn').onclick = renderSettings;
+  $('setBack').onclick = () => showScreen('menu');
+  $('adminBtn').onclick = openAdmin;
+  $('aBack').onclick = () => showScreen('menu');
+  $('aSearch').onclick = () => send({ t: 'admin_search', q: $('aQuery').value });
+  $('aQuery').onkeydown = e => { if (e.key === 'Enter') $('aSearch').onclick(); };
+  document.querySelectorAll('#topTabs button').forEach(b => { b.onclick = () => send({ t: 'top', scope: b.dataset.scope }); });
+  $('emoBtn').onclick = e => { e.stopPropagation(); buildEmotes(); $('emoPop').classList.toggle('hidden'); };
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#emoPop') && e.target.id !== 'emoBtn') $('emoPop').classList.add('hidden'); });
   $('joinBtn').onclick = () => { const c = $('codeInput').value.trim().toUpperCase(); if (c) { $('menuErr').textContent = ''; send({ t: 'join', code: c }); } };
   $('codeInput').onkeydown = e => { if (e.key === 'Enter') $('joinBtn').onclick(); };
-  $('topBtn').onclick = () => send({ t: 'top' });
+  $('topBtn').onclick = () => send({ t: 'top', scope: 'all' });
   $('topBack').onclick = () => showScreen('menu');
   $('inviteBtn').onclick = invite;
   $('startBtn').onclick = () => send({ t: 'start' });
-  $('leaveBtn').onclick = () => { send({ t: 'leave' }); room = null; mode = null; showScreen('menu'); };
+  $('leaveBtn').onclick = () => { send({ t: 'leave' }); room = null; mode = null; closeChat(); chatMsgs = []; showScreen('menu'); };
   $('againBtn').onclick = () => send({ t: 'start' });
   function toMenu() {
     if (mode === 'online' && room) {
       if (V && !V.over && !confirmLeave()) return;
       send({ t: 'leave' }); room = null;
     }
-    mode = null; V = null; deadline = null; selCard = null; prevClosing = null;
-    $('game').classList.add('hidden'); showScreen('menu'); renderMenu();
+    mode = null; V = null; deadline = null; selCard = null; prevClosing = null; closeChat(); chatMsgs = []; unread = 0; updateUnread();
+    $('game').classList.add('hidden'); showScreen('menu'); renderMenu(); send({ t: 'rooms' }, true);
   }
-  function confirmLeave() { return window.confirm ? window.confirm('Ойын жүріп жатыр. Шығасыз ба? Таймер сіздің орныңызға өзі жүреді.') : true; }
+  function confirmLeave() { return window.confirm ? window.confirm(t('Ойын жүріп жатыр. Шығасыз ба? Таймер сіздің орныңызға өзі жүреді.')) : true; }
   $('resMenu').onclick = toMenu;
   $('menuBtn').onclick = toMenu;
   window.addEventListener('resize', () => { if (V) { firstRender = true; prevHand = new Set(V.hand.map(D.key)); prevKeys = new Set(V.table.flatMap(p => p.d ? [D.key(p.a), D.key(p.d)] : [D.key(p.a)])); render(); } });
 
   // ====================== БАСТАУ ======================
+  applyTheme();
+  applyLang();
+  // start_param: "ABCDE" — бөлме, "ref123" — шақыру, "ABCDE_123" — екеуі де
+  const startParam = String((tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('room') || '');
+  let startRef = '';
+  { const m = startParam.match(/^ref(\d+)$/i); if (m) startRef = m[1]; }
+  { const m = startParam.match(/^([A-Za-z0-9]{5})(?:_(\d+))?$/); if (m) { pendingJoin = m[1].toUpperCase(); if (m[2]) startRef = m[2]; } }
   renderMenu();
   showScreen('menu');
-  const startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('room');
-  if (startParam) pendingJoin = String(startParam).toUpperCase();
   connect();
 })();
 </script>

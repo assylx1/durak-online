@@ -1,6 +1,7 @@
-// Дурак онлайн-сервері: 2–6 ойыншы, переводной, ставка, таймер, MySQL.
-// Айнымалылар: PORT, DATABASE_URL (mysql://...), BOT_TOKEN, TURN_SECONDS
+// Дурак онлайн-сервері: 2–6 ойыншы, переводной/шулер, ставка, таймер, MySQL.
+// Айнымалылар: PORT, DATABASE_URL (mysql://...), BOT_TOKEN, ADMIN_IDS, RENDER_EXTERNAL_URL
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -9,10 +10,18 @@ const createStore = require('./storage.js');
 
 const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
-const TURN_MS = (Number(process.env.TURN_SECONDS) || 30) * 1000;
-const BETS = [50, 100, 200, 500];
-const HOLD_MS = 1500; // бито/алғаннан кейін карталар үстелде тұратын уақыт
+const BETS = [50, 100, 200, 500, 1000];
+const BET_MIN = 10, BET_MAX = 100000;      // өз ставкасын жазғанда
+const TURNS = [15, 30, 60];                // жүріс уақыты, секунд
+const HOLD_MS = 1500;                      // бито/алғаннан кейін карталар үстелде тұратын уақыт
+const HOLD_CHEAT_MS = 3000;                // шулерде «Алдады!» деп үлгеру үшін ұзағырақ
+const EMOTES = 12;
+// Әкімшілер: Telegram id (үтірмен). Ортаның айнымалысы болмаса — бот иесі.
+const ADMIN_IDS = new Set(String(process.env.ADMIN_IDS || '7251910412').split(',').map(x => Number(x.trim())).filter(Boolean));
+const isAdmin = u => !!u && !u.guest && ADMIN_IDS.has(Number(u.id));
 const store = createStore();
+// Қазақстан уақыты бойынша бүгінгі күн (UTC+5)
+const today = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
 
 // ---------- статикалық файлдар ----------
 const FILES = { '/index.html': 'text/html; charset=utf-8', '/engine.js': 'application/javascript; charset=utf-8' };
@@ -46,7 +55,8 @@ function verifyInitData(initData) {
       if (age > 7 * 86400) return null;
     }
     const name = [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.username || 'Ойыншы';
-    return { id: Number(u.id), name: name.slice(0, 40), username: u.username || null, guest: false };
+    const photo = /^https:\/\//.test(u.photo_url || '') ? u.photo_url : null;
+    return { id: Number(u.id), name: name.slice(0, 40), username: u.username || null, photo, guest: false, startParam: params.get('start_param') || '' };
   } catch (e) { return null; }
 }
 
@@ -148,8 +158,19 @@ async function balanceOf(user) {
 function roomInfo(room) {
   return {
     code: room.code, max: room.max, bet: room.bet, host: room.host, transfer: room.transfer,
-    players: room.seats.map(s => ({ id: s.user.id, name: s.user.name, online: !!s.conn, coins: s.coins }))
+    cheat: room.cheat, deck: room.deck, turn: room.turnMs / 1000,
+    players: room.seats.map(s => ({ id: s.user.id, name: s.user.name, photo: s.user.photo || null, online: !!s.conn, coins: s.coins }))
   };
+}
+// Ашық бөлмелер тізімі (әлі басталмаған, бос орны бар)
+function openRooms() {
+  const list = [];
+  for (const r of rooms.values()) {
+    if (r.game || r.seats.length >= r.max || !r.seats.some(s => s.conn)) continue;
+    const host = r.seats.find(s => s.user.id === r.host) || r.seats[0];
+    list.push({ code: r.code, host: host.user.name, players: r.seats.length, max: r.max, bet: r.bet, transfer: r.transfer, cheat: r.cheat, deck: r.deck, turn: r.turnMs / 1000 });
+  }
+  return list.sort((a, b) => b.players - a.players).slice(0, 30);
 }
 
 function broadcast(room) {
@@ -160,7 +181,7 @@ function broadcast(room) {
     send(s.conn, {
       t: 'state', room: info, seat: i,
       view: room.game ? Durak.view(room.game, i) : null,
-      timeLeft, turnMs: TURN_MS, result: room.result || null
+      timeLeft, turnMs: room.turnMs, result: room.result || null
     });
   });
 }
@@ -176,16 +197,16 @@ function schedule(room) {
       if (room.game !== g || g.closing == null) return;
       Durak.closeRound(g);
       afterChange(room);
-    }, HOLD_MS);
+    }, g.cheatOn ? HOLD_CHEAT_MS : HOLD_MS);
     return;
   }
   const seq = g.seq;
-  room.deadline = Date.now() + TURN_MS;
+  room.deadline = Date.now() + room.turnMs;
   room.timer = setTimeout(() => {
     if (room.game !== g || g.over || g.seq !== seq) return;
     Durak.timeout(g);
     afterChange(room);
-  }, TURN_MS + 200);
+  }, room.turnMs + 200);
 }
 
 function afterChange(room) {
@@ -211,12 +232,23 @@ async function finishGame(room) {
     durak: durakSeat,
     deltas: room.seats.map(s => (after[s.user.id] != null && before[s.user.id] != null ? after[s.user.id] - before[s.user.id] : 0))
   };
-  room.seats.forEach(s => { if (after[s.user.id] != null) { s.coins = after[s.user.id]; if (s.conn) send(s.conn, { t: 'me', coins: s.coins }); } });
+  for (const s of room.seats) {
+    if (after[s.user.id] == null) continue;
+    s.coins = after[s.user.id];
+    const p = await store.getPlayer(s.user.id).catch(() => null);
+    if (s.conn) send(s.conn, p ? { t: 'me', coins: p.coins, stats: { games: p.games, wins: p.wins, losses: p.losses } } : { t: 'me', coins: s.coins });
+  }
   broadcast(room);
+  // Ақшасы таусылғандарға көмек
+  for (const s of room.seats) {
+    if (s.user.guest || s.coins == null || s.coins >= createStore.RESCUE_BELOW) continue;
+    const c = await store.rescue(s.user.id).catch(() => null);
+    if (c != null) { s.coins = c; if (s.conn) send(s.conn, { t: 'bonus', kind: 'rescue', amount: createStore.RESCUE_AMOUNT, coins: c }); }
+  }
 }
 
 function startGame(room) {
-  room.game = Durak.createGame(room.seats.length, { transfer: room.transfer, hold: true });
+  room.game = Durak.createGame(room.seats.length, { transfer: room.transfer, hold: true, deck: room.deck, cheat: room.cheat });
   room.result = null;
   afterChange(room);
 }
@@ -229,32 +261,92 @@ async function onMessage(conn, msg) {
       user = { id: 'g' + gid, name: String(msg.name || 'Қонақ').slice(0, 24), guest: true };
     }
     conn.user = user;
-    let coins = null, stats = null;
+    let coins = null, stats = null, daily = false;
+    const bonuses = [];
     if (!user.guest) {
-      try { const p = await store.upsertPlayer(user); coins = p.coins; stats = { games: p.games, wins: p.wins, losses: p.losses }; }
-      catch (e) { console.error('db', e.message); }
+      try {
+        const { player, isNew } = await store.upsertPlayer(user);
+        let p = player;
+        // Шақыру сілтемесі: startapp=ref123 немесе ROOM_123
+        const refRaw = String(msg.ref || '').match(/^\d{3,15}$/) ? msg.ref : ((user.startParam || '').match(/(?:^ref|_)(\d{3,15})$/) || [])[1];
+        const refId = Number(refRaw);
+        if (isNew && refId && refId !== user.id && await store.referral(user.id, refId)) {
+          p = await store.getPlayer(user.id);
+          bonuses.push({ kind: 'ref', amount: createStore.REF_BONUS, coins: p.coins });
+          for (const c of conns) if (c.user && c.user.id === refId) {
+            const rp = await store.getPlayer(refId);
+            send(c, { t: 'bonus', kind: 'refby', amount: createStore.REF_BONUS, coins: rp.coins, name: user.name });
+          }
+        }
+        if (p.coins < createStore.RESCUE_BELOW) {
+          const c = await store.rescue(user.id);
+          if (c != null) { p.coins = c; bonuses.push({ kind: 'rescue', amount: createStore.RESCUE_AMOUNT, coins: c }); }
+        }
+        coins = p.coins; stats = { games: p.games, wins: p.wins, losses: p.losses };
+        daily = p.last_daily !== today();
+      } catch (e) { console.error('db', e.message); }
     }
-    send(conn, { t: 'me', id: user.id, name: user.name, guest: user.guest, coins, stats, bets: BETS });
+    send(conn, { t: 'me', id: user.id, name: user.name, photo: user.photo || null, guest: user.guest, coins, stats, bets: BETS, turns: TURNS, daily, admin: isAdmin(user), dailyAmount: createStore.DAILY_BONUS, refBonus: createStore.REF_BONUS });
+    bonuses.forEach(b => send(conn, { t: 'bonus', ...b }));
     return;
   }
   if (!conn.user) { send(conn, { t: 'error', msg: 'Алдымен кіріңіз' }); return; }
   const user = conn.user;
 
   if (msg.t === 'top') {
-    try { send(conn, { t: 'top', list: await store.top(10) }); } catch (e) { send(conn, { t: 'top', list: [] }); }
+    const friends = msg.scope === 'friends' && !user.guest;
+    try { send(conn, { t: 'top', scope: friends ? 'friends' : 'all', list: await store.top(friends ? 50 : 20, friends ? user.id : null) }); }
+    catch (e) { send(conn, { t: 'top', scope: msg.scope, list: [] }); }
+    return;
+  }
+  if (msg.t === 'rooms') { send(conn, { t: 'rooms', list: openRooms() }); return; }
+  if (msg.t === 'daily') {
+    if (user.guest) return;
+    const c = await store.claimDaily(user.id, today());
+    if (c == null) { send(conn, { t: 'error', msg: 'Бүгінгі бонусты алып қойдыңыз. Ертең келіңіз!' }); send(conn, { t: 'me', daily: false }); return; }
+    send(conn, { t: 'me', coins: c, daily: false });
+    send(conn, { t: 'bonus', kind: 'daily', amount: createStore.DAILY_BONUS, coins: c });
+    return;
+  }
+  if (msg.t === 'profile') {
+    if (user.guest) { send(conn, { t: 'profile', data: null }); return; }
+    send(conn, { t: 'profile', data: await store.profile(user.id) });
+    return;
+  }
+  // ---------- әкімші ----------
+  if (msg.t && msg.t.startsWith('admin')) {
+    if (!isAdmin(user)) { send(conn, { t: 'error', msg: 'Рұқсат жоқ' }); return; }
+    if (msg.t === 'admin_stats') {
+      send(conn, { t: 'admin_stats', stats: { ...(await store.adminStats(today())), online: conns.size, rooms: rooms.size, playing: [...rooms.values()].filter(r => r.game && !r.game.over).length } });
+    } else if (msg.t === 'admin_search') {
+      send(conn, { t: 'admin_list', list: await store.adminSearch(msg.q) });
+    } else if (msg.t === 'admin_coins') {
+      const id = Number(msg.id), delta = Math.trunc(Number(msg.delta));
+      if (!id || !delta || Math.abs(delta) > 10000000) { send(conn, { t: 'error', msg: 'Соманы дұрыс жазыңыз' }); return; }
+      const c = await store.adminCoins(id, delta);
+      if (c == null) { send(conn, { t: 'error', msg: 'Ойыншы табылмады' }); return; }
+      console.log(`[admin] ${user.name} (${user.id}): ${id} ${delta > 0 ? '+' : ''}${delta} → ${c}`);
+      send(conn, { t: 'admin_done', id, coins: c });
+      for (const cc of conns) if (cc.user && cc.user.id === id) send(cc, { t: 'me', coins: c });
+      for (const r of rooms.values()) { const s = r.seats.find(x => x.user.id === id); if (s) { s.coins = c; broadcast(r); } }
+    }
     return;
   }
 
   if (msg.t === 'create') {
-    const max = Math.max(2, Math.min(6, msg.max | 0));
-    const bet = BETS.includes(msg.bet | 0) ? (msg.bet | 0) : BETS[1];
+    const deck = Durak.DECKS[msg.deck | 0] ? (msg.deck | 0) : 36;
+    const max = Math.max(2, Math.min(Durak.maxPlayersFor(deck), msg.max | 0));
+    const b = Math.trunc(Number(msg.bet));
+    const bet = b >= BET_MIN && b <= BET_MAX ? b : BETS[1];
     const transfer = msg.transfer !== false;
+    const cheat = !!msg.cheat;
+    const turnMs = (TURNS.includes(msg.turn | 0) ? (msg.turn | 0) : 30) * 1000;
     if (bet > 0 && user.guest) { send(conn, { t: 'error', msg: 'Ойнау үшін ботты Telegram ішінен ашыңыз' }); return; }
     const coins = await balanceOf(user);
     if (bet > 0 && (coins == null || coins < bet * (max - 1))) { send(conn, { t: 'error', msg: `Балансыңыз жетпейді: кемінде ${bet * (max - 1)} ₸ керек` }); return; }
     leaveRoom(conn);
     const code = newCode();
-    const room = { code, max, bet, transfer, host: user.id, seats: [], game: null, result: null, touched: Date.now() };
+    const room = { code, max, bet, transfer, cheat, deck, turnMs, host: user.id, seats: [], game: null, result: null, touched: Date.now() };
     rooms.set(code, room);
     room.seats.push({ user, conn, coins });
     conn.room = code;
@@ -271,7 +363,7 @@ async function onMessage(conn, msg) {
       if (mine.conn && mine.conn !== conn) { mine.conn.room = null; send(mine.conn, { t: 'error', msg: 'Басқа құрылғыдан кірдіңіз' }); }
       leaveRoom(conn, room.code);
       mine.conn = conn; mine.user = user; conn.room = room.code;
-      send(conn, { t: 'joined', code: room.code });
+      send(conn, { t: 'joined', code: room.code, chat: room.chat || [] });
       broadcast(room);
       return;
     }
@@ -283,7 +375,7 @@ async function onMessage(conn, msg) {
     leaveRoom(conn, room.code);
     room.seats.push({ user, conn, coins });
     conn.room = room.code;
-    send(conn, { t: 'joined', code: room.code });
+    send(conn, { t: 'joined', code: room.code, chat: room.chat || [] });
     if (!room.game && room.seats.length === room.max) startGame(room);
     else broadcast(room);
     return;
@@ -295,6 +387,25 @@ async function onMessage(conn, msg) {
   if (seatIdx < 0) return;
 
   if (msg.t === 'leave') { leaveRoom(conn); send(conn, { t: 'left' }); return; }
+
+  if (msg.t === 'chat') {
+    const text = String(msg.text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+    const now = Date.now();
+    if (!text || now - (conn.lastChat || 0) < 300) return;
+    conn.lastChat = now;
+    const m = { t: 'chat', seat: seatIdx, id: user.id, name: user.name, text, at: now };
+    room.chat = (room.chat || []).concat([m]).slice(-40);
+    room.seats.forEach(s => s.conn && send(s.conn, m));
+    return;
+  }
+
+  if (msg.t === 'emote') {
+    const i = msg.i | 0, now = Date.now();
+    if (i < 0 || i >= EMOTES || now - (conn.lastEmote || 0) < 1200) return;
+    conn.lastEmote = now;
+    room.seats.forEach(s => s.conn && send(s.conn, { t: 'emote', seat: seatIdx, i }));
+    return;
+  }
 
   if (msg.t === 'start') {
     if (room.host !== user.id || (room.game && !room.game.over)) return;
@@ -345,6 +456,12 @@ setInterval(() => {
     if (!room.seats.some(s => s.conn) && now - room.touched > 30 * 60e3) { clearTimeout(room.timer); rooms.delete(code); }
   }
 }, 60e3);
+
+// Render тегін серверін ұйықтатпау: 10 минут сайын өзіне сұраныс жібереді
+const SELF_URL = process.env.RENDER_EXTERNAL_URL || process.env.SELF_URL;
+if (SELF_URL) setInterval(() => {
+  https.get(SELF_URL.replace(/\/$/, '') + '/health', res => res.resume()).on('error', () => {});
+}, 10 * 60e3);
 
 store.init()
   .then(() => console.log('Деректер қоры дайын:', store.kind))
