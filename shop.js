@@ -9,8 +9,6 @@ module.exports = {
   ],
   // VIP жоспарлары: VIP тек алмазбен (💎) сатылады. days — қанша күнге, cost — алмаз бағасы
   VIP_PLANS: [
-    { id: 'v1',  days: 1,  cost: 15 },
-    { id: 'v7',  days: 7,  cost: 50 },
     { id: 'v30', days: 30, cost: 150 }
   ],
   VIP_TRIAL_DAYS: 0,    // тегін VIP сынағы (күн). 0 — өшірулі
