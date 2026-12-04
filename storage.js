@@ -11,14 +11,14 @@ function memoryStore() {
   const games = [];            // {id, room, bet, at, rows:[{id, delta, durak}]}
   const friends = new Set();   // "a:b"
   const payments = new Map();  // charge_id -> {...}
-  const pub = p => ({ tg_id: p.tg_id, name: p.name, username: p.username, photo: p.photo, coins: p.coins, games: p.games, wins: p.wins, losses: p.losses, last_daily: p.last_daily, diamonds: p.diamonds, vip_until: p.vip_until });
+  const pub = p => ({ tg_id: p.tg_id, name: p.name, username: p.username, photo: p.photo, coins: p.coins, games: p.games, wins: p.wins, losses: p.losses, last_daily: p.last_daily, diamonds: p.diamonds, vip_until: p.vip_until, vip_trial: p.vip_trial || 0 });
   const addFriends = ids => { for (const a of ids) for (const b of ids) if (a !== b) friends.add(a + ':' + b); };
   return {
     kind: 'memory',
     async init() {},
     async upsertPlayer(u) {
       const isNew = !players.has(u.id);
-      const p = players.get(u.id) || { tg_id: u.id, coins: START_COINS, games: 0, wins: 0, losses: 0, last_daily: null, last_rescue: 0, referred_by: null, created: Date.now(), diamonds: 0, vip_until: 0 };
+      const p = players.get(u.id) || { tg_id: u.id, coins: START_COINS, games: 0, wins: 0, losses: 0, last_daily: null, last_rescue: 0, referred_by: null, created: Date.now(), diamonds: 0, vip_until: 0, vip_trial: 0 };
       p.name = u.name; p.username = u.username || null; p.photo = u.photo || p.photo || null;
       players.set(u.id, p);
       return { player: pub(p), isNew };
@@ -55,10 +55,15 @@ function memoryStore() {
       return list.sort((a, b) => b.coins - a.coins || b.wins - a.wins).slice(0, limit)
         .map(p => ({ id: p.tg_id, name: p.name, photo: p.photo, coins: p.coins, wins: p.wins, vip_until: p.vip_until }));
     },
-    async claimDaily(id, today, amount) {
+    async rank(id) {
+      const p = players.get(id);
+      if (!p) return null;
+      return 1 + [...players.values()].filter(x => x.coins > p.coins || (x.coins === p.coins && x.wins > p.wins)).length;
+    },
+    async claimDaily(id, today, amount, dia) {
       const p = players.get(id);
       if (!p || p.last_daily === today) return null;
-      p.last_daily = today; p.coins += amount || DAILY_BONUS;
+      p.last_daily = today; p.coins += amount || DAILY_BONUS; p.diamonds += dia || 0;
       return p.coins;
     },
     async rescue(id, amount) {
@@ -84,12 +89,20 @@ function memoryStore() {
     },
     async getPayment(chargeId) { return payments.get(chargeId) || null; },
     async listPayments(limit) { return [...payments.values()].reverse().slice(0, limit || 30); },
-    async buyVip(id, cost, days) {
+    async buyVip(id, cost, days, cur) {
       const p = players.get(id);
-      if (!p || p.diamonds < cost) return null;
-      p.diamonds -= cost;
+      const f = cur === 'coins' ? 'coins' : 'diamonds';
+      if (!p || !(cost > 0) || p[f] < cost) return null;
+      p[f] -= cost;
       p.vip_until = Math.max(Date.now(), p.vip_until || 0) + days * DAY_MS;
-      return { diamonds: p.diamonds, vip_until: p.vip_until };
+      return { diamonds: p.diamonds, coins: p.coins, vip_until: p.vip_until };
+    },
+    async trialVip(id, days) {
+      const p = players.get(id);
+      if (!p || p.vip_trial) return null;
+      p.vip_trial = 1;
+      p.vip_until = Math.max(Date.now(), p.vip_until || 0) + days * DAY_MS;
+      return { vip_until: p.vip_until };
     },
     async exchange(id, diamonds, rate) {
       const p = players.get(id);
@@ -103,10 +116,11 @@ function memoryStore() {
       p.diamonds = Math.max(0, p.diamonds + delta);
       return p.diamonds;
     },
-    async referral(newId, refId) {
+    async referral(newId, refId, dia) {
       const n = players.get(newId), r = players.get(refId);
       if (!n || !r || newId === refId || n.referred_by) return false;
       n.referred_by = refId; n.coins += REF_BONUS; r.coins += REF_BONUS;
+      n.diamonds += dia || 0; r.diamonds += dia || 0;
       addFriends([newId, refId]);
       return true;
     },
@@ -151,7 +165,7 @@ function mysqlStore(url) {
     connectionLimit: 5,
     charset: 'utf8mb4'
   });
-  const COLS = 'tg_id, name, username, photo, coins, games, wins, losses, last_daily, diamonds, vip_until';
+  const COLS = 'tg_id, name, username, photo, coins, games, wins, losses, last_daily, diamonds, vip_until, vip_trial';
   const norm = r => r && ({ ...r, tg_id: Number(r.tg_id), vip_until: Number(r.vip_until || 0) });
 
   return {
@@ -208,7 +222,8 @@ function mysqlStore(url) {
         last_rescue: 'BIGINT NOT NULL DEFAULT 0',
         referred_by: 'BIGINT NULL',
         diamonds: 'INT NOT NULL DEFAULT 0',
-        vip_until: 'BIGINT NOT NULL DEFAULT 0'
+        vip_until: 'BIGINT NOT NULL DEFAULT 0',
+        vip_trial: 'TINYINT NOT NULL DEFAULT 0'
       };
       for (const [c, def] of Object.entries(add)) if (!have.has(c)) await pool.query(`ALTER TABLE players ADD COLUMN ${c} ${def}`);
     },
@@ -278,10 +293,16 @@ function mysqlStore(url) {
       const [rows] = await pool.query(`SELECT tg_id AS id, name, photo, coins, wins, vip_until FROM players ORDER BY coins DESC, wins DESC LIMIT ${lim}`);
       return rows.map(r => ({ ...r, id: Number(r.id) }));
     },
-    async claimDaily(id, today, amount) {
+    async rank(id) {
+      const [me] = await pool.execute('SELECT coins, wins FROM players WHERE tg_id = ?', [id]);
+      if (!me.length) return null;
+      const [[r]] = await pool.execute('SELECT COUNT(*) AS n FROM players WHERE coins > ? OR (coins = ? AND wins > ?)', [me[0].coins, me[0].coins, me[0].wins]);
+      return Number(r.n) + 1;
+    },
+    async claimDaily(id, today, amount, dia) {
       const [r] = await pool.execute(
-        'UPDATE players SET coins = coins + ?, last_daily = ? WHERE tg_id = ? AND (last_daily IS NULL OR last_daily <> ?)',
-        [amount || DAILY_BONUS, today, id, today]);
+        'UPDATE players SET coins = coins + ?, diamonds = diamonds + ?, last_daily = ? WHERE tg_id = ? AND (last_daily IS NULL OR last_daily <> ?)',
+        [amount || DAILY_BONUS, dia || 0, today, id, today]);
       if (!r.affectedRows) return null;
       return (await this.getPlayer(id)).coins;
     },
@@ -331,14 +352,24 @@ function mysqlStore(url) {
         FROM payments p LEFT JOIN players pl ON pl.tg_id = p.tg_id ORDER BY p.created_at DESC LIMIT ${lim}`);
       return rows.map(r => ({ ...r, tg_id: Number(r.tg_id), at: new Date(r.at).getTime() }));
     },
-    async buyVip(id, cost, days) {
+    async buyVip(id, cost, days, cur) {
+      if (!(cost > 0)) return null;
+      const f = cur === 'coins' ? 'coins' : 'diamonds';
       const now = Date.now();
       const [r] = await pool.execute(
-        'UPDATE players SET diamonds = diamonds - ?, vip_until = GREATEST(vip_until, ?) + ? WHERE tg_id = ? AND diamonds >= ?',
+        `UPDATE players SET ${f} = ${f} - ?, vip_until = GREATEST(vip_until, ?) + ? WHERE tg_id = ? AND ${f} >= ?`,
         [cost, now, days * DAY_MS, id, cost]);
       if (!r.affectedRows) return null;
       const p = await this.getPlayer(id);
-      return { diamonds: p.diamonds, vip_until: p.vip_until };
+      return { diamonds: p.diamonds, coins: p.coins, vip_until: p.vip_until };
+    },
+    async trialVip(id, days) {
+      const [r] = await pool.execute(
+        'UPDATE players SET vip_trial = 1, vip_until = GREATEST(vip_until, ?) + ? WHERE tg_id = ? AND vip_trial = 0',
+        [Date.now(), days * DAY_MS, id]);
+      if (!r.affectedRows) return null;
+      const p = await this.getPlayer(id);
+      return { vip_until: p.vip_until };
     },
     async exchange(id, diamonds, rate) {
       if (!(diamonds > 0)) return null;
@@ -353,15 +384,15 @@ function mysqlStore(url) {
       if (!r.affectedRows) return null;
       return (await this.getPlayer(id)).diamonds;
     },
-    async referral(newId, refId) {
+    async referral(newId, refId, dia) {
       if (newId === refId) return false;
       const conn = await pool.getConnection();
       try {
         await conn.beginTransaction();
         const [ref] = await conn.execute('SELECT tg_id FROM players WHERE tg_id = ?', [refId]);
-        const [r] = await conn.execute('UPDATE players SET referred_by = ?, coins = coins + ? WHERE tg_id = ? AND referred_by IS NULL', [refId, REF_BONUS, newId]);
+        const [r] = await conn.execute('UPDATE players SET referred_by = ?, coins = coins + ?, diamonds = diamonds + ? WHERE tg_id = ? AND referred_by IS NULL', [refId, REF_BONUS, dia || 0, newId]);
         if (!ref.length || !r.affectedRows) { await conn.rollback(); return false; }
-        await conn.execute('UPDATE players SET coins = coins + ? WHERE tg_id = ?', [REF_BONUS, refId]);
+        await conn.execute('UPDATE players SET coins = coins + ?, diamonds = diamonds + ? WHERE tg_id = ?', [REF_BONUS, dia || 0, refId]);
         await conn.execute('INSERT IGNORE INTO friends (a, b) VALUES (?, ?), (?, ?)', [newId, refId, refId, newId]);
         await conn.commit();
         return true;
