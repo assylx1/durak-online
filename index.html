@@ -153,12 +153,29 @@
   #hand .card { position: absolute; bottom: 8px; transition: transform .18s cubic-bezier(.3,1.4,.6,1), box-shadow .18s, filter .18s; transform-origin: 50% 120%; }
   #hand .card.dim { filter: brightness(.72) saturate(.7); }
   #hand .card.playable { box-shadow: 0 0 0 2px rgba(94,230,160,.85), 0 10px 18px rgba(0,0,0,.45); }
-  .choice {
-    position: fixed; z-index: 30; display: flex; gap: 6px; padding: 6px; border-radius: 14px;
-    background: rgba(10,30,20,.92); box-shadow: 0 10px 30px rgba(0,0,0,.5); transform: translate(-50%, -100%);
+  #hand .card { touch-action: none; cursor: grab; }
+  #hand .card.dragging { transition: none !important; z-index: 100 !important; cursor: grabbing; box-shadow: 0 22px 34px rgba(0,0,0,.55) !important; filter: none !important; }
+  #hand .card.sel { box-shadow: 0 0 0 3px #7cc4ff, 0 14px 22px rgba(0,0,0,.5); }
+  /* Перевод қорабы */
+  .tbox {
+    width: calc(var(--card-w) + 14px); height: calc(var(--card-h) + 18px); border: 3px dashed #7cc4ff; border-radius: 12px;
+    display: grid; place-items: center; align-content: center; text-align: center; font-weight: 900; color: #d6eeff; font-size: 12px; line-height: 1.15;
+    background: rgba(124,196,255,.12); animation: tboxPulse 1.4s ease-in-out infinite; transition: transform .15s, background .15s; cursor: pointer;
   }
-  .choice button { padding: 9px 12px; border-radius: 10px; font-weight: 800; font-size: 14px; background: var(--gold); color: var(--ink); }
-  .choice button.alt { background: #7cc4ff; }
+  .tbox .ar { font-size: 28px; display: block; }
+  .tbox.hot { background: rgba(124,196,255,.38); transform: scale(1.1); }
+  @keyframes tboxPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(124,196,255,.55); } 50% { box-shadow: 0 0 0 9px rgba(124,196,255,0); } }
+  .pair.hot > .card:first-child { box-shadow: 0 0 0 3px var(--gold), 0 6px 16px rgba(0,0,0,.4); }
+  .felt.hot { box-shadow: inset 0 0 0 3px rgba(245,196,81,.55), inset 0 10px 40px rgba(0,0,0,.35); }
+  /* Бито / Алады мөрі */
+  .stamp {
+    position: absolute; left: 50%; top: 50%; z-index: 6; padding: 6px 18px; border: 4px solid; border-radius: 12px;
+    font-weight: 900; font-size: 30px; letter-spacing: 3px; pointer-events: none; background: rgba(0,0,0,.28);
+    transform: translate(-50%, -50%) rotate(-12deg); animation: stampIn .35s cubic-bezier(.2,1.6,.4,1) both;
+  }
+  .stamp.bito { color: #5ee6a0; border-color: #5ee6a0; }
+  .stamp.take { color: #ff8a7a; border-color: #ff8a7a; }
+  @keyframes stampIn { from { transform: translate(-50%, -50%) rotate(-12deg) scale(2.3); opacity: 0; } to { transform: translate(-50%, -50%) rotate(-12deg) scale(1); opacity: 1; } }
 
   /* ---------- Экрандар ---------- */
   .screen { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 18px; overflow-y: auto;
@@ -244,16 +261,13 @@
       </div>
     </div>
     <div class="box">
-      <h3>🤖 Компьютермен</h3>
-      <div class="seg" id="soloSeg"></div>
-      <button class="btn" id="soloBtn">Ойнау</button>
-    </div>
-    <div class="box">
-      <h3>👥 Достармен</h3>
+      <h3>👥 Бөлме құру</h3>
       <div class="muted">Ойыншылар саны</div>
       <div class="seg" id="maxSeg"></div>
       <div class="muted">Ставка (дурак әр ойыншыға төлейді)</div>
       <div class="seg" id="betSeg"></div>
+      <div class="muted">Перевод</div>
+      <div class="seg" id="trSeg"></div>
       <button class="btn" id="createBtn">Бөлме құру</button>
       <div class="row"><input class="field" id="codeInput" maxlength="5" placeholder="КОД" autocomplete="off"><button class="btn ghost" id="joinBtn" style="min-width:90px">Кіру</button></div>
     </div>
@@ -300,7 +314,6 @@
 <script>
 // ====== БАПТАУ ======
 const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
-const SOLO_TURN_MS = 30000;
 // ====================
 
 (() => {
@@ -324,7 +337,6 @@ const SOLO_TURN_MS = 30000;
   const rankName = r => NAMES[r] || String(r);
   const isRed = s => s === '♥' || s === '♦';
   const COLORS = [['#5b7cfa', '#3047b8'], ['#f0795f', '#b8402a'], ['#3cc59b', '#1d7f61'], ['#c06cf0', '#7a2fae'], ['#f5b041', '#b87612'], ['#4fc3f7', '#1f7bb0']];
-  const BOT_NAMES = ['Айбек', 'Дана', 'Ерлан', 'Мадина', 'Нұрлан'];
   const hashStr = s => { let h = 2166136261; for (const ch of s) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
   const colorFor = key => COLORS[hashStr(String(key)) % COLORS.length];
   const initial = n => ([...String(n || '?').replace(/^[^\p{L}\p{N}]+/u, '').trim()][0] || '?').toUpperCase();
@@ -335,17 +347,17 @@ const SOLO_TURN_MS = 30000;
   if (!guestId) { guestId = Math.random().toString(36).slice(2, 12); store.set('durakGuest', guestId); }
 
   // ---------- Жалпы күй ----------
-  let mode = null;          // 'solo' | 'online'
+  let mode = null;          // 'online' немесе null (мәзір)
   let V = null;             // көрініс
   let names = [];           // орын бойынша аттар
   let ids = [];             // орын бойынша id (түс үшін)
   let deadline = null;      // таймер аяқталатын уақыт (performance.now)
   let turnMs = 30000;
   let selTarget = null;     // таңдалған үстел картасы (қорғаныс үшін)
-  let me = { coins: null, guest: true, name: myName, stats: null, bets: [0, 50, 100, 200, 500] };
+  let me = { coins: null, guest: true, name: myName, stats: null, bets: [50, 100, 200, 500] };
 
   // ---------- Мәзір ----------
-  let soloN = store.get('durakSoloN', 2), roomMax = store.get('durakMax', 2), roomBet = store.get('durakBet', 0);
+  let roomMax = store.get('durakMax', 2), roomBet = store.get('durakBet', 100), roomTransfer = store.get('durakTr', true);
   function seg(el, values, cur, label, onPick) {
     el.innerHTML = '';
     values.forEach(v => {
@@ -356,52 +368,17 @@ const SOLO_TURN_MS = 30000;
     });
   }
   function renderMenu() {
-    seg($('soloSeg'), [2, 3, 4, 5, 6], soloN, v => v + ' адам', v => { soloN = v; store.set('durakSoloN', v); renderMenu(); });
+    if (!me.bets.includes(roomBet)) roomBet = me.bets[Math.min(1, me.bets.length - 1)];
     seg($('maxSeg'), [2, 3, 4, 5, 6], roomMax, v => String(v), v => { roomMax = v; store.set('durakMax', v); renderMenu(); });
-    seg($('betSeg'), me.bets, roomBet, v => v ? v + '₸' : 'Тегін', v => { roomBet = v; store.set('durakBet', v); renderMenu(); });
+    seg($('betSeg'), me.bets, roomBet, v => v + ' ₸', v => { roomBet = v; store.set('durakBet', v); renderMenu(); });
+    seg($('trSeg'), [true, false], roomTransfer, v => v ? '↪ Бар' : '✕ Жоқ', v => { roomTransfer = v; store.set('durakTr', v); renderMenu(); });
     $('myName').textContent = me.name || myName;
     const av = $('myAvatar'); const [c1, c2] = colorFor(me.id || myName);
     av.firstChild.textContent = initial(me.name || myName); av.firstChild.style.setProperty('--c1', c1); av.firstChild.style.setProperty('--c2', c2);
     $('myCoins').textContent = me.coins != null ? me.coins + ' ₸' : '';
     if (me.stats) $('myStats').textContent = `Ойын: ${me.stats.games} · Жеңіс: ${me.stats.wins} · Дурак: ${me.stats.losses}`;
-    else if (me.guest && wsReady) $('myStats').textContent = 'Қонақ режимі — ставка үшін ботты Telegram-да ашыңыз';
+    else if (me.guest && wsReady) $('myStats').textContent = 'Ойнау үшін ботты Telegram-да ашыңыз: @durak_oiyn_kz_bot';
     else if (!wsReady) $('myStats').textContent = 'Серверге қосылуда…';
-  }
-
-  // ====================== КОМПЬЮТЕРМЕН ======================
-  let G = null, soloTimer = null, botTimer = null;
-  function startSolo() {
-    stopSolo();
-    mode = 'solo'; G = D.createGame(soloN); selTarget = null;
-    names = [myName + ' (сіз)'].concat(BOT_NAMES.slice(0, soloN - 1).map(n => '🤖 ' + n));
-    ids = ['me'].concat(BOT_NAMES.slice(0, soloN - 1));
-    resetAnim();
-    showScreen(null); $('game').classList.remove('hidden');
-    soloRefresh();
-  }
-  function stopSolo() { clearTimeout(soloTimer); clearTimeout(botTimer); G = null; }
-  let soloSeq = -1;
-  function soloRefresh() {
-    V = D.view(G, 0);
-    if (G.seq !== soloSeq || !deadline) {
-      soloSeq = G.seq; clearTimeout(soloTimer);
-      if (!G.over) {
-        deadline = performance.now() + SOLO_TURN_MS; turnMs = SOLO_TURN_MS;
-        soloTimer = setTimeout(() => { if (mode !== 'solo' || !G || G.over) return; D.timeout(G); soloRefresh(); }, SOLO_TURN_MS);
-      } else deadline = null;
-    }
-    render();
-    if (G.over) { showResult(); return; }
-    clearTimeout(botTimer);
-    botTimer = setTimeout(botStep, 650 + Math.random() * 350);
-  }
-  function botStep() {
-    if (mode !== 'solo' || !G || G.over) return;
-    for (let i = 1; i < G.n; i++) {
-      const s = i;
-      const a = D.botAction(G, s);
-      if (a) { D.apply(G, s, a); soloRefresh(); return; }
-    }
   }
 
   // ====================== ОНЛАЙН ======================
@@ -427,7 +404,7 @@ const SOLO_TURN_MS = 30000;
       Object.assign(me, m); if (m.bets) me.bets = m.bets;
       renderMenu(); updateCoins();
     } else if (m.t === 'joined') {
-      mode = 'online'; stopSolo();
+      mode = 'online';
     } else if (m.t === 'left') {
       room = null; mode = null; V = null; $('game').classList.add('hidden'); showScreen('menu');
     } else if (m.t === 'error') {
@@ -439,7 +416,7 @@ const SOLO_TURN_MS = 30000;
       m.list.forEach((p, i) => list.appendChild(prow(p.name, p.name, `${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'}`, `${p.coins} ₸`, '')));
       showScreen('topScreen');
     } else if (m.t === 'state') {
-      if (mode !== 'online') { mode = 'online'; stopSolo(); }
+      if (mode !== 'online') mode = 'online';
       const prevGame = V;
       room = m.room; mySeat = m.seat; result = m.result; turnMs = m.turnMs || 30000;
       names = room.players.map((p, i) => i === mySeat ? p.name + ' (сіз)' : p.name);
@@ -460,7 +437,7 @@ const SOLO_TURN_MS = 30000;
 
   function renderLobby() {
     $('lobbyCode').textContent = room.code;
-    $('lobbyInfo').textContent = `${room.players.length} / ${room.max} ойыншы · ${room.bet ? 'ставка ' + room.bet + ' ₸' : 'тегін ойын'}`;
+    $('lobbyInfo').textContent = `${room.players.length} / ${room.max} ойыншы · ставка ${room.bet} ₸ · перевод ${room.transfer ? 'бар' : 'жоқ'}`;
     const list = $('lobbyList'); list.innerHTML = '';
     room.players.forEach((p, i) => list.appendChild(prow(p.name + (i === mySeat ? ' (сіз)' : ''), p.id, p.id === room.host ? '👑' : '', p.online ? '' : 'офлайн', '')));
     for (let i = room.players.length; i < room.max; i++) { const d = document.createElement('div'); d.className = 'p'; d.innerHTML = '<span class="muted">Бос орын…</span>'; list.appendChild(d); }
@@ -481,7 +458,7 @@ const SOLO_TURN_MS = 30000;
   }
   function invite() {
     const link = BOT_APP_LINK ? BOT_APP_LINK + '?startapp=' + room.code : location.origin + '/?room=' + room.code;
-    const text = `🃏 Дурак ойнайық! Бөлме: ${room.code}` + (room.bet ? ` · ставка ${room.bet} ₸` : '');
+    const text = `🃏 Дурак ойнайық! Бөлме: ${room.code} · ставка ${room.bet} ₸ · перевод ${room.transfer ? 'бар' : 'жоқ'}`;
     if (tg && tg.openTelegramLink) tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text));
     else if (navigator.share) navigator.share({ text, url: link }).catch(() => {});
     else if (navigator.clipboard) { navigator.clipboard.writeText(text + '\n' + link); toast('Сілтеме көшірілді'); }
@@ -489,50 +466,114 @@ const SOLO_TURN_MS = 30000;
 
   // ====================== ӘРЕКЕТТЕР ======================
   function act(action) {
-    closeChoice();
-    if (mode === 'solo') {
-      const err = D.apply(G, 0, action);
-      if (err) { toast(err); return; }
-      haptic(); selTarget = null; soloRefresh();
-    } else if (mode === 'online') {
-      send({ t: 'action', action }); selTarget = null; haptic();
-    }
+    if (mode !== 'online') return;
+    send({ t: 'action', action }); selTarget = null; selCard = null; haptic();
   }
-  const meIdx = () => (mode === 'solo' ? 0 : mySeat);
+  const meIdx = () => mySeat;
   const unbeaten = () => V.table.filter(p => !p.d).length;
   const targetIdx = () => (selTarget != null && V.table[selTarget] && !V.table[selTarget].d) ? selTarget : V.table.findIndex(p => !p.d);
   function cardOptions(c) {
-    if (!V || V.over) return {};
+    if (!V || V.over || V.closing != null) return {};
     const s = meIdx(), pl = V.players[s];
     if (pl.out) return {};
     if (s === V.defender) {
       if (V.taking || !unbeaten()) return {};
       const t = targetIdx();
-      return { beat: t >= 0 && D.beatsT(V.trump, V.table[t].a, c), transfer: D.canTransferT(V.table, c, V.nextDefCount) };
+      return { beat: t >= 0 && D.beatsT(V.trump, V.table[t].a, c), transfer: !!V.transferOn && D.canTransferT(V.table, c, V.nextDefCount) };
     }
     if (!V.table.length) return { add: s === V.attacker };
     return { add: D.canAddT(V.table, V.players[V.defender].count, c) };
   }
-  let choiceEl = null;
-  function closeChoice() { if (choiceEl) { choiceEl.remove(); choiceEl = null; } }
+  // Карта таңдау: жабуға да, перевод жасауға да болатын кезде
+  let selCard = null;
+  const handCard = k => V && V.hand.find(c => D.key(c) === k);
   function onCardTap(c, el) {
-    const o = cardOptions(c);
+    const o = cardOptions(c), k = D.key(c);
     if (o.add) return act({ type: 'card', card: c });
-    if (o.beat && o.transfer) {
-      closeChoice();
-      const r = el.getBoundingClientRect();
-      choiceEl = document.createElement('div'); choiceEl.className = 'choice';
-      choiceEl.style.left = (r.left + r.width / 2) + 'px'; choiceEl.style.top = (r.top - 8) + 'px';
-      const b1 = document.createElement('button'); b1.textContent = '🛡 Жабу'; b1.onclick = () => act({ type: 'card', card: c, target: targetIdx() });
-      const b2 = document.createElement('button'); b2.className = 'alt'; b2.textContent = '↪ Перевод'; b2.onclick = () => act({ type: 'transfer', card: c });
-      choiceEl.append(b1, b2); document.body.appendChild(choiceEl);
-      return;
-    }
-    if (o.transfer) return act({ type: 'transfer', card: c });
+    if (o.transfer) { selCard = selCard === k ? null : k; render(); haptic('light'); return; } // қорапқа салу керек
     if (o.beat) return act({ type: 'card', card: c, target: targetIdx() });
-    if (V.players[meIdx()] && meIdx() === V.defender && V.table.length && !V.taking) toast('Бұл картамен жабуға болмайды');
+    if (meIdx() === V.defender && V.table.length && !V.taking && V.closing == null) toast('Бұл картамен жабуға болмайды');
   }
-  document.addEventListener('pointerdown', e => { if (choiceEl && !choiceEl.contains(e.target)) setTimeout(closeChoice, 0); }, true);
+  function onBoxTap() {
+    const c = selCard && handCard(selCard);
+    if (c && cardOptions(c).transfer) return act({ type: 'transfer', card: c });
+    toast('Сол мәндегі картаны осы қорапқа сүйреңіз немесе таңдап, қорапты басыңыз');
+  }
+
+  // ====================== СҮЙРЕП ЛАҚТЫРУ ======================
+  let drag = null, dropInfo = null, renderLater = false;
+  const inRect = (r, x, y, pad) => r && x >= r.left - (pad || 0) && x <= r.right + (pad || 0) && y >= r.top - (pad || 0) && y <= r.bottom + (pad || 0);
+  function clearHot() { document.querySelectorAll('.hot').forEach(e => e.classList.remove('hot')); }
+  // Қай жерге түскеніне қарап әрекетті анықтау
+  function dropAction(d, x, y) {
+    const o = cardOptions(d.c);
+    const fling = d.vy < -0.55; // жоғары қарай лақтырылды
+    const felt = document.querySelector('.felt').getBoundingClientRect();
+    const box = document.getElementById('tbox');
+    if (box && o.transfer && inRect(box.getBoundingClientRect(), x, y, 16)) return { type: 'transfer', card: d.c, hot: box };
+    if (o.beat) {
+      const pairs = [...document.querySelectorAll('#table .pair')];
+      for (let i = 0; i < pairs.length; i++) {
+        const p = V.table[i];
+        if (p && !p.d && inRect(pairs[i].getBoundingClientRect(), x, y, 8) && D.beatsT(V.trump, p.a, d.c)) return { type: 'card', card: d.c, target: i, hot: pairs[i] };
+      }
+      if (inRect(felt, x, y) || fling) { const t = targetIdx(); if (t >= 0 && D.beatsT(V.trump, V.table[t].a, d.c)) return { type: 'card', card: d.c, target: t, hot: document.querySelector('.felt') }; }
+    }
+    if (o.transfer && !o.beat && box && fling) return { type: 'transfer', card: d.c, hot: box };
+    if (o.add && (inRect(felt, x, y) || fling)) return { type: 'card', card: d.c, hot: document.querySelector('.felt') };
+    return null;
+  }
+  function springBack(el, base) {
+    const cur = el.style.transform;
+    el.style.transform = base;
+    const a = el.animate([
+      { transform: cur },
+      { transform: base + ' translateY(-10px) rotate(-3deg)', offset: .55 },
+      { transform: base + ' translateY(3px) rotate(1deg)', offset: .8 },
+      { transform: base }
+    ], { duration: 380, easing: 'cubic-bezier(.3,1.2,.5,1)' });
+    a.onfinish = () => { el.classList.remove('dragging'); if (renderLater) { renderLater = false; render(); } };
+  }
+  function attachDrag(el, c) {
+    el.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      drag = { el, c, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, lt: performance.now(), vx: 0, vy: 0, moved: false, base: el.style.transform };
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    el.addEventListener('pointermove', e => {
+      if (!drag || drag.el !== el) return;
+      const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+      if (!drag.moved) {
+        if (Math.hypot(dx, dy) < 8) return;
+        const o = cardOptions(c);
+        if (!(o.add || o.beat || o.transfer)) return;
+        drag.moved = true; el.classList.add('dragging'); haptic('light');
+      }
+      const now = performance.now(), dt = Math.max(1, now - drag.lt);
+      drag.vx = drag.vx * .55 + ((e.clientX - drag.lx) / dt) * .45;
+      drag.vy = drag.vy * .55 + ((e.clientY - drag.ly) / dt) * .45;
+      drag.lx = e.clientX; drag.ly = e.clientY; drag.lt = now;
+      const tilt = Math.max(-28, Math.min(28, drag.vx * 14));
+      el.style.transform = `translate(${dx}px, ${dy}px) rotate(${tilt}deg) scale(1.14)`;
+      clearHot();
+      const a = dropAction(drag, e.clientX, e.clientY);
+      if (a && a.hot) a.hot.classList.add('hot');
+    });
+    const end = e => {
+      if (!drag || drag.el !== el) return;
+      const d = drag; drag = null; clearHot();
+      if (!d.moved) { onCardTap(c, el); return; }
+      const a = dropAction(d, e.clientX, e.clientY);
+      if (a) {
+        delete a.hot;
+        dropInfo = { key: D.key(c), rect: el.getBoundingClientRect(), vx: d.vx, vy: d.vy };
+        el.style.visibility = 'hidden';
+        act(a);
+      } else springBack(el, d.base);
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', () => { if (drag && drag.el === el) { const d = drag; drag = null; clearHot(); springBack(el, d.base); } });
+  }
 
   // ====================== СУРЕТ САЛУ ======================
   function cardEl(c, cls) {
@@ -557,6 +598,8 @@ const SOLO_TURN_MS = 30000;
     const s = meIdx(), nm = i => (i === s ? 'Сіз' : (names[i] || 'Ойыншы').replace(' (сіз)', ''));
     if (V.over) return 'Ойын аяқталды';
     if (V.players[s].out) return 'Сіз карталардан құтылдыңыз! Қалғандарын күтеміз…';
+    if (V.closing != null) return V.closing ? (V.defender === s ? 'Сіз карталарды аласыз' : nm(V.defender) + ' карталарды алады') : 'Бито! ✓';
+    if (selCard && s === V.defender) return 'Перевод үшін ↪ қорапты басыңыз немесе картаны соған сүйреңіз';
     const ub = unbeaten();
     const lastT = V.last && V.last.type;
     let pre = '';
@@ -566,7 +609,7 @@ const SOLO_TURN_MS = 30000;
     if (!V.table.length) return pre + (V.attacker === s ? 'Сіздің жүрісіңіз — карта тастаңыз' : nm(V.attacker) + ' жүреді…');
     if (s === V.defender) {
       if (V.taking) return 'Сіз аласыз — қалғандары лақтыруда…';
-      if (ub) return pre + 'Жабыңыз, перевод жасаңыз немесе «Аламын»';
+      if (ub) return pre + (V.transferOn ? 'Жабыңыз, перевод жасаңыз немесе «Аламын»' : 'Жабыңыз немесе «Аламын»');
       return 'Жаптыңыз! Басқалар лақтыра ма…';
     }
     if (V.taking) return nm(V.defender) + ' алады — лақтырыңыз немесе «Алсын»';
@@ -578,10 +621,13 @@ const SOLO_TURN_MS = 30000;
   let prevKeys = new Set(), prevHand = new Set(), firstRender = true;
   function resetAnim() { prevKeys = new Set(); prevHand = new Set(); firstRender = true; selTarget = null; }
 
+  let prevClosing = null;
   function render() {
     if (!V) return;
+    if (drag && drag.moved) { renderLater = true; return; } // сүйреп жатқанда қолды қайта салмаймыз
+    if (selCard && !handCard(selCard)) selCard = null;
     updateCoins();
-    $('roomPill').textContent = mode === 'solo' ? `🤖 ${V.n} адам` : `#${room.code}` + (room.bet ? ` · ${room.bet}₸` : '');
+    $('roomPill').textContent = `#${room.code} · ${room.bet}₸` + (V.transferOn ? ' · ↪' : '');
     // --- алдыңғы орындар ---
     const oldRects = {};
     document.querySelectorAll('#table .card, #hand .card').forEach(el => { oldRects[el.dataset.k] = { r: el.getBoundingClientRect(), t: el.style.transform, inHand: !!el.closest('#hand') }; });
@@ -635,7 +681,12 @@ const SOLO_TURN_MS = 30000;
       const ra = restOf(D.key(p.a), 'a');
       const a = cardEl(p.a, (s === V.defender && !V.taking && !p.d && targetIdx() === i && unbeaten() > 1) ? 'target' : '');
       a.style.transform = `translate(${ra.dx}px,${ra.dy}px) rotate(${ra.rot}deg)`;
-      a.onclick = () => { if (s === V.defender && !p.d && !V.taking) { selTarget = i; render(); } };
+      a.onclick = () => {
+        if (s !== V.defender || p.d || V.taking || V.closing != null) return;
+        const c = selCard && handCard(selCard);
+        if (c && D.beatsT(V.trump, p.a, c)) return act({ type: 'card', card: c, target: i });
+        selTarget = i; render();
+      };
       w.appendChild(a);
       if (!prevKeys.has(D.key(p.a))) newTable.push({ el: a, rest: ra, who: p.by });
       if (p.d) {
@@ -646,6 +697,26 @@ const SOLO_TURN_MS = 30000;
       }
       tb.appendChild(w);
     });
+    // Перевод қорабы: перевод жасауға болатын карта болса шығады
+    if (s === V.defender && V.transferOn && V.closing == null && !V.taking && V.hand.some(c => cardOptions(c).transfer)) {
+      const box = document.createElement('div'); box.className = 'tbox'; box.id = 'tbox';
+      box.innerHTML = '<div><span class="ar">↪</span>ПЕРЕВОД</div>';
+      box.onclick = onBoxTap;
+      tb.appendChild(box);
+    }
+    // Бито / Алады мөрі (бәрі көріп үлгеруі үшін)
+    const felt = document.querySelector('.felt');
+    if (V.closing !== prevClosing) {
+      felt.querySelectorAll('.stamp').forEach(e => e.remove());
+      if (V.closing != null) {
+        const st = document.createElement('div');
+        st.className = 'stamp ' + (V.closing ? 'take' : 'bito');
+        st.textContent = V.closing ? 'АЛАДЫ' : 'БИТО';
+        felt.appendChild(st);
+        haptic('medium');
+      }
+      prevClosing = V.closing;
+    }
 
     // --- менің қолым ---
     const hand = $('hand'); hand.innerHTML = '';
@@ -658,14 +729,14 @@ const SOLO_TURN_MS = 30000;
     H.forEach((c, i) => {
       const o = cardOptions(c);
       const ok = o.add || o.beat || o.transfer;
-      const el = cardEl(c, (c.s === V.trump ? 'trumpmark ' : '') + (ok ? 'playable' : (active && (V.table.length || s === V.attacker) ? 'dim' : '')));
+      const el = cardEl(c, (c.s === V.trump ? 'trumpmark ' : '') + (selCard === D.key(c) ? 'sel ' : '') + (ok ? 'playable' : (active && (V.table.length || s === V.attacker) ? 'dim' : '')));
       const off = i - (n - 1) / 2;
       const rot = off * Math.min(5, 34 / Math.max(n, 1));
       const lift = Math.abs(off) * Math.abs(off) * 0.9;
       el.style.left = (left0 + i * gap) + 'px';
-      el.style.transform = `translateY(${lift - (ok ? 14 : 0)}px) rotate(${rot}deg)`;
+      el.style.transform = `translateY(${lift - (ok ? 14 : 0) - (selCard === D.key(c) ? 12 : 0)}px) rotate(${rot}deg)`;
       el.style.zIndex = i + 1;
-      el.onclick = () => onCardTap(c, el);
+      attachDrag(el, c);
       hand.appendChild(el);
       if (!prevHand.has(D.key(c))) newHand.push({ el, i });
     });
@@ -674,17 +745,19 @@ const SOLO_TURN_MS = 30000;
 
     // --- батырмалар ---
     const passBtn = $('passBtn'), takeBtn = $('takeBtn');
-    const canPass = active && s !== V.defender && V.table.length > 0 && !meP.passed && (V.taking || !unbeaten() || true);
+    const canPass = active && V.closing == null && s !== V.defender && V.table.length > 0 && !meP.passed;
     passBtn.classList.toggle('hidden', !canPass || (!V.taking && unbeaten() > 0));
     passBtn.textContent = V.taking ? 'Алсын' : 'Бито';
-    takeBtn.classList.toggle('hidden', !(active && s === V.defender && !V.taking && unbeaten() > 0));
+    takeBtn.classList.toggle('hidden', !(active && V.closing == null && s === V.defender && !V.taking && unbeaten() > 0));
 
     $('status').textContent = statusText();
 
     // --- физика: жаңа карталар ұшып келеді ---
     if (!firstRender || V.table.length) {
       newTable.forEach(({ el, rest, who }, k) => {
-        const from = oldRects[el.dataset.k] && oldRects[el.dataset.k].inHand ? oldRects[el.dataset.k].r : (seatRect[who] || deckR);
+        const key = el.dataset.k;
+        if (dropInfo && dropInfo.key === key) { flyIn(el, dropInfo.rect, rest, 0, dropInfo); dropInfo = null; return; }
+        const from = oldRects[key] && oldRects[key].inHand ? oldRects[key].r : (seatRect[who] || deckR);
         flyIn(el, from, rest, k * 40);
       });
     }
@@ -712,15 +785,19 @@ const SOLO_TURN_MS = 30000;
 
   // ====================== ФИЗИКА ======================
   // Карта лақтыру: доға бойымен ұшады, айналады, үстелге түсіп серпіледі (сөнетін серіппе)
-  function flyIn(el, fromRect, rest, delay) {
+  function flyIn(el, fromRect, rest, delay, thrown) {
     const to = el.getBoundingClientRect();
     if (!fromRect || !to.width) return;
     const dx = fromRect.left + fromRect.width / 2 - (to.left + to.width / 2);
     const dy = fromRect.top + fromRect.height / 2 - (to.top + to.height / 2);
     const dist = Math.hypot(dx, dy);
-    const spin = (Math.random() < .5 ? -1 : 1) * (25 + Math.random() * 35);
-    const arc = Math.min(90, 30 + dist * 0.18);
-    const frames = [], N = 36, flight = 0.6;
+    // Қолмен лақтырылса — айналу жылдамдыққа байланысты
+    const spin = thrown ? Math.max(-120, Math.min(120, thrown.vx * 90 + 20 * Math.sign(thrown.vx || 1)))
+                        : (Math.random() < .5 ? -1 : 1) * (25 + Math.random() * 35);
+    const arc = thrown ? Math.min(40, 10 + dist * 0.1) : Math.min(90, 30 + dist * 0.18);
+    const frames = [], N = 36, flight = thrown ? 0.45 : 0.6;
+    const startScale = thrown ? 1.14 : 1;
+    setTimeout(() => collide(el), delay + 560 * flight);
     for (let i = 0; i <= N; i++) {
       const t = i / N;
       let x, y, rot, sc, sh;
@@ -728,7 +805,7 @@ const SOLO_TURN_MS = 30000;
         const u = t / flight, e = 1 - Math.pow(1 - u, 3);
         x = dx * (1 - e); y = dy * (1 - e) - arc * 4 * u * (1 - u);
         rot = rest.rot + spin * (1 - e);
-        sc = 1 + 0.22 * Math.sin(Math.PI * u);
+        sc = startScale * (1 - e) + e + 0.22 * Math.sin(Math.PI * u);
         sh = 8 + 26 * Math.sin(Math.PI * u);
       } else {
         // соқтығысу: серіппе (k), өшу (c)
@@ -744,6 +821,25 @@ const SOLO_TURN_MS = 30000;
       });
     }
     el.animate(frames, { duration: 560, delay, easing: 'linear', fill: 'backwards' });
+  }
+  // Соқтығысу: түскен карта жанындағы карталарды итеріп жібереді (қашықтыққа қарай әлсірейді)
+  function collide(src) {
+    if (!src.isConnected) return;
+    const r = src.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    document.querySelectorAll('#table .card').forEach(o => {
+      if (o === src) return;
+      const q = o.getBoundingClientRect(), ox = q.left + q.width / 2 - cx, oy = q.top + q.height / 2 - cy;
+      const d = Math.hypot(ox, oy);
+      if (d > 160 || d < 1) return;
+      const amp = (160 - d) / 160 * 10, ux = ox / d, uy = oy / d, base = o.style.transform || '';
+      const tw = (Math.random() - .5) * amp * .8;
+      o.animate([
+        { transform: base },
+        { transform: `${base} translate(${(ux * amp).toFixed(1)}px,${(uy * amp).toFixed(1)}px) rotate(${tw.toFixed(1)}deg)`, offset: .25 },
+        { transform: `${base} translate(${(-ux * amp * .3).toFixed(1)}px,${(-uy * amp * .3).toFixed(1)}px) rotate(${(-tw * .3).toFixed(1)}deg)`, offset: .6 },
+        { transform: base }
+      ], { duration: 460, easing: 'cubic-bezier(.2,.8,.3,1)' });
+    });
   }
   function dealIn(el, fromRect, delay) {
     const to = el.getBoundingClientRect();
@@ -796,7 +892,7 @@ const SOLO_TURN_MS = 30000;
   requestAnimationFrame(tick);
 
   function updateCoins() {
-    $('coinsPill').textContent = me.coins != null ? `💰 ${me.coins} ₸` : (mode === 'solo' ? '🎮 Жаттығу' : '💰 —');
+    $('coinsPill').textContent = me.coins != null ? `💰 ${me.coins} ₸` : '💰 —';
   }
 
   // ====================== НӘТИЖЕ ======================
@@ -810,11 +906,11 @@ const SOLO_TURN_MS = 30000;
     const order = o.order.slice(); if (o.durak >= 0) order.push(o.durak);
     for (let i = 0; i < V.n; i++) if (!order.includes(i)) order.push(i);
     order.forEach((i, pos) => {
-      const delta = mode === 'online' && result && result.deltas ? result.deltas[i] : null;
+      const delta = result && result.deltas ? result.deltas[i] : null;
       const right = delta ? (delta > 0 ? '+' : '') + delta + ' ₸' : (i === o.durak ? 'дурак' : '');
       list.appendChild(prow(names[i] || '?', ids[i] || i, i === o.durak ? '🃏' : ['🥇', '🥈', '🥉', '4.', '5.'][pos] || '', right, delta > 0 ? 'plus' : delta < 0 ? 'minus' : (i === o.durak ? 'minus' : '')));
     });
-    const host = mode === 'solo' || (room && room.host === me.id);
+    const host = room && room.host === me.id;
     $('againBtn').classList.toggle('hidden', !host);
     $('againHint').textContent = host ? '' : 'Бөлме иесі жаңа ойынды бастайды…';
     showScreen('resultScreen');
@@ -823,8 +919,7 @@ const SOLO_TURN_MS = 30000;
   // ====================== БАТЫРМАЛАР ======================
   $('passBtn').onclick = () => act({ type: 'pass' });
   $('takeBtn').onclick = () => act({ type: 'take' });
-  $('soloBtn').onclick = () => { haptic(); startSolo(); };
-  $('createBtn').onclick = () => { $('menuErr').textContent = ''; send({ t: 'create', max: roomMax, bet: roomBet }); };
+  $('createBtn').onclick = () => { $('menuErr').textContent = ''; send({ t: 'create', max: roomMax, bet: roomBet, transfer: roomTransfer }); };
   $('joinBtn').onclick = () => { const c = $('codeInput').value.trim().toUpperCase(); if (c) { $('menuErr').textContent = ''; send({ t: 'join', code: c }); } };
   $('codeInput').onkeydown = e => { if (e.key === 'Enter') $('joinBtn').onclick(); };
   $('topBtn').onclick = () => send({ t: 'top' });
@@ -832,13 +927,13 @@ const SOLO_TURN_MS = 30000;
   $('inviteBtn').onclick = invite;
   $('startBtn').onclick = () => send({ t: 'start' });
   $('leaveBtn').onclick = () => { send({ t: 'leave' }); room = null; mode = null; showScreen('menu'); };
-  $('againBtn').onclick = () => { if (mode === 'solo') startSolo(); else send({ t: 'start' }); };
+  $('againBtn').onclick = () => send({ t: 'start' });
   function toMenu() {
     if (mode === 'online' && room) {
       if (V && !V.over && !confirmLeave()) return;
       send({ t: 'leave' }); room = null;
     }
-    stopSolo(); mode = null; V = null; deadline = null;
+    mode = null; V = null; deadline = null; selCard = null; prevClosing = null;
     $('game').classList.add('hidden'); showScreen('menu'); renderMenu();
   }
   function confirmLeave() { return window.confirm ? window.confirm('Ойын жүріп жатыр. Шығасыз ба? Таймер сіздің орныңызға өзі жүреді.') : true; }

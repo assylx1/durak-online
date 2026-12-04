@@ -10,7 +10,8 @@ const createStore = require('./storage.js');
 const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
 const TURN_MS = (Number(process.env.TURN_SECONDS) || 30) * 1000;
-const BETS = [0, 50, 100, 200, 500];
+const BETS = [50, 100, 200, 500];
+const HOLD_MS = 1500; // бито/алғаннан кейін карталар үстелде тұратын уақыт
 const store = createStore();
 
 // ---------- статикалық файлдар ----------
@@ -146,7 +147,7 @@ async function balanceOf(user) {
 
 function roomInfo(room) {
   return {
-    code: room.code, max: room.max, bet: room.bet, host: room.host,
+    code: room.code, max: room.max, bet: room.bet, host: room.host, transfer: room.transfer,
     players: room.seats.map(s => ({ id: s.user.id, name: s.user.name, online: !!s.conn, coins: s.coins }))
   };
 }
@@ -169,6 +170,15 @@ function schedule(room) {
   room.deadline = null;
   const g = room.game;
   if (!g || g.over) return;
+  if (g.closing != null) {
+    // Бәрі көріп үлгеруі үшін кідіріс
+    room.timer = setTimeout(() => {
+      if (room.game !== g || g.closing == null) return;
+      Durak.closeRound(g);
+      afterChange(room);
+    }, HOLD_MS);
+    return;
+  }
   const seq = g.seq;
   room.deadline = Date.now() + TURN_MS;
   room.timer = setTimeout(() => {
@@ -206,7 +216,7 @@ async function finishGame(room) {
 }
 
 function startGame(room) {
-  room.game = Durak.createGame(room.seats.length);
+  room.game = Durak.createGame(room.seats.length, { transfer: room.transfer, hold: true });
   room.result = null;
   afterChange(room);
 }
@@ -237,13 +247,14 @@ async function onMessage(conn, msg) {
 
   if (msg.t === 'create') {
     const max = Math.max(2, Math.min(6, msg.max | 0));
-    const bet = BETS.includes(msg.bet | 0) ? (msg.bet | 0) : 0;
-    if (bet > 0 && user.guest) { send(conn, { t: 'error', msg: 'Ставкамен ойнау үшін ботты Telegram ішінен ашыңыз' }); return; }
+    const bet = BETS.includes(msg.bet | 0) ? (msg.bet | 0) : BETS[1];
+    const transfer = msg.transfer !== false;
+    if (bet > 0 && user.guest) { send(conn, { t: 'error', msg: 'Ойнау үшін ботты Telegram ішінен ашыңыз' }); return; }
     const coins = await balanceOf(user);
     if (bet > 0 && (coins == null || coins < bet * (max - 1))) { send(conn, { t: 'error', msg: `Балансыңыз жетпейді: кемінде ${bet * (max - 1)} ₸ керек` }); return; }
     leaveRoom(conn);
     const code = newCode();
-    const room = { code, max, bet, host: user.id, seats: [], game: null, result: null, touched: Date.now() };
+    const room = { code, max, bet, transfer, host: user.id, seats: [], game: null, result: null, touched: Date.now() };
     rooms.set(code, room);
     room.seats.push({ user, conn, coins });
     conn.room = code;
@@ -266,7 +277,7 @@ async function onMessage(conn, msg) {
     }
     if (room.game && !room.game.over) { send(conn, { t: 'error', msg: 'Ойын басталып кетті' }); return; }
     if (room.seats.length >= room.max) { send(conn, { t: 'error', msg: 'Бөлме толы' }); return; }
-    if (room.bet > 0 && user.guest) { send(conn, { t: 'error', msg: 'Ставкамен ойнау үшін ботты Telegram ішінен ашыңыз' }); return; }
+    if (room.bet > 0 && user.guest) { send(conn, { t: 'error', msg: 'Ойнау үшін ботты Telegram ішінен ашыңыз' }); return; }
     const coins = await balanceOf(user);
     if (room.bet > 0 && (coins == null || coins < needCoins(room))) { send(conn, { t: 'error', msg: `Балансыңыз жетпейді: кемінде ${needCoins(room)} ₸ керек` }); return; }
     leaveRoom(conn, room.code);

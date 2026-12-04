@@ -31,8 +31,9 @@
     return table.length + 1 <= Math.min(6, nextDefCount);
   }
 
-  function createGame(n) {
+  function createGame(n, opts) {
     n = Math.max(2, Math.min(6, n | 0));
+    opts = opts || {};
     const deck = [];
     for (const s of SUITS) for (let r = 6; r <= 14; r++) deck.push({ s, r });
     shuffle(deck);
@@ -40,7 +41,10 @@
       n, deck, trumpCard: deck[0], trump: deck[0].s,
       hands: Array.from({ length: n }, () => []),
       table: [], attacker: 0, defender: 1, taking: false, passed: [],
-      out: [], over: null, last: { type: 'start' }, seq: 0
+      out: [], over: null, last: { type: 'start' }, seq: 0,
+      transferOn: opts.transfer !== false,  // перевод бар ма
+      holdRound: !!opts.hold,               // раунд соңында кідіріс (серверде)
+      closing: null                         // кідіріс кезінде: true — алады, false — бито
     };
     for (let s = 0; s < n; s++) draw(g, s);
     // Ең кіші козыры бар ойыншы бастайды
@@ -71,8 +75,19 @@
     if (!g.table.length) return;
     const allPassed = throwers(g).every(s => hasPassed(g, s));
     if (!allPassed) return;
-    if (g.taking) endRound(g, true);
-    else if (!unbeatenOf(g.table)) endRound(g, false);
+    let took;
+    if (g.taking) took = true;
+    else if (!unbeatenOf(g.table)) took = false;
+    else return;
+    if (g.holdRound) { g.closing = took; g.seq++; g.last = { type: took ? 'taking' : 'bitoing', seat: took ? g.defender : g.attacker }; return; }
+    endRound(g, took);
+  }
+  // Кідірістен кейін раундты аяқтау
+  function closeRound(g) {
+    if (g.closing == null) return;
+    const took = g.closing;
+    g.closing = null;
+    endRound(g, took);
   }
 
   function endRound(g, took) {
@@ -99,6 +114,7 @@
   // action: {type:'card', card, target?} | {type:'transfer', card} | {type:'take'} | {type:'pass'}
   function apply(g, seat, action) {
     if (g.over) return 'Ойын аяқталды';
+    if (g.closing != null) return 'Күте тұрыңыз…';
     if (!isActive(g, seat)) return 'Сіз ойыннан шықтыңыз';
     const hand = g.hands[seat], def = g.defender;
     const idx = action.card ? hand.findIndex(c => same(c, action.card)) : -1;
@@ -108,6 +124,7 @@
     const card = idx >= 0 ? hand[idx] : null;
 
     if (action.type === 'transfer') {
+      if (!g.transferOn) return 'Бұл ойында перевод жоқ';
       if (seat !== def || g.taking) return 'Перевод жасауға болмайды';
       const nd = nextActive(g, def);
       if (nd === def || !canTransferT(g.table, card, g.hands[nd].length)) return 'Перевод жасауға болмайды';
@@ -161,6 +178,7 @@
   // Кім әрекет етуі керек (таймер үшін): 'attack' | 'defend' | 'throw'
   function pending(g) {
     if (g.over) return null;
+    if (g.closing != null) return { phase: 'closing', seats: [] };
     if (!g.table.length) return { phase: 'attack', seats: [g.attacker] };
     if (!g.taking && unbeatenOf(g.table)) return { phase: 'defend', seats: [g.defender] };
     return { phase: 'throw', seats: throwers(g).filter(s => !hasPassed(g, s)) };
@@ -168,6 +186,7 @@
 
   // Уақыт біткенде орындалатын әрекет
   function timeout(g) {
+    if (g.closing != null) { closeRound(g); return; }
     const p = pending(g);
     if (!p) return;
     if (p.phase === 'attack') {
@@ -195,6 +214,7 @@
       deckCount: g.deck.length, trumpCard: g.deck.length ? g.trumpCard : null, trump: g.trump,
       table: g.table.map(x => ({ a: x.a, d: x.d, by: x.by })),
       attacker: g.attacker, defender: g.defender, taking: g.taking,
+      transferOn: g.transferOn, closing: g.closing,
       nextDefCount: nextActive(g, g.defender) === g.defender ? 0 : g.hands[nextActive(g, g.defender)].length,
       pending: p, seq: g.seq,
       over: g.over ? { durak: g.over.durak, order: g.over.order } : null,
@@ -210,7 +230,7 @@
       if (g.taking || !unbeatenOf(g.table)) return null;
       // Перевод: арзан карта болса
       const nd = nextActive(g, seat);
-      const tr = nd === seat ? [] : h.filter(c => c.s !== trump && canTransferT(g.table, c, g.hands[nd].length));
+      const tr = (nd === seat || !g.transferOn) ? [] : h.filter(c => c.s !== trump && canTransferT(g.table, c, g.hands[nd].length));
       if (tr.length && (left > 0 || h.length > 2)) return { type: 'transfer', card: tr[0] };
       const pool = h.slice();
       let first = null;
@@ -239,7 +259,7 @@
     return { type: 'pass' };
   }
 
-  const api = { SUITS, key, createGame, apply, view, botAction, timeout, pending, beatsT, canAddT, canTransferT, unbeatenOf, isActive };
+  const api = { SUITS, key, createGame, apply, closeRound, view, botAction, timeout, pending, beatsT, canAddT, canTransferT, unbeatenOf, isActive };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Durak = api;
 })(typeof window !== 'undefined' ? window : globalThis);
