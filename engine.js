@@ -75,7 +75,9 @@
   }
   const throwers = g => { const r = []; for (let s = 0; s < g.n; s++) if (s !== g.defender && isActive(g, s)) r.push(s); return r; };
   const canThrowAny = (g, s) => g.table.length > 0 && g.hands[s].some(c => canAddT(g.table, g.hands[g.defender].length, c));
-  const hasPassed = (g, s) => g.passed.includes(s) || !canThrowAny(g, s);
+  // Ойыншы «Бито» батырмасын өзі басуы керек (картасы болмаса да).
+  // Тек үстелге енді ешнәрсе қосу мүмкін болмаса (қорғанушыда карта жоқ / үстел толы) немесе қолы бос болса — автоматты.
+  const hasPassed = (g, s) => g.passed.includes(s) || !g.hands[s].length || !roomOnTable(g.table, g.hands[g.defender].length);
 
   function tableChanged(g) { g.passed = []; g.seq++; }
 
