@@ -7,7 +7,7 @@ const T = {
     welcome: name => `🃏 <b>Сәлем, ${name}!</b>\n\n<b>Дурак</b> — достарыңызбен онлайн ойнайтын карта ойыны.\n\n` +
       `♠️ 2–6 ойыншы · переводной, подкидной, шулер\n💰 Бастағанда 1000 ₸ ойын ақшасы\n🎁 Күн сайын бонус, досты шақырсаңыз +300 ₸\n💎 Алмаз, 👑 VIP, 🎙 рация, 💬 чат\n\n` +
       `👇 Ойынды ашу үшін төмендегі батырманы басыңыз.`,
-    play: '🎮 Ойнау', invite: '📨 Досты шақыру', addGroup: '➕ Топқа қосу', shop: '💎 Алмаз дүкені', top: '🏆 Рейтинг', help: '❓ Көмек',
+    play: '🎮 Ойнау', invite: '📨 Досты шақыру', addGroup: '➕ Топқа қосу', bShop: '💎 Алмаз дүкені', bTop: '🏆 Рейтинг', bHelp: '❓ Көмек',
     openApp: '🎮 Ойынды ашу',
     help: `<b>🃏 Дурак боты — командалар</b>\n\n` +
       `/play — ойын бастау (топта: бөлме ашады)\n/top — үздік ойыншылар\n/profile — менің балансым\n/shop — 💎 алмаз сатып алу\n/vip — 👑 VIP туралы\n/rules — ойын ережесі\n/help — көмек\n\n` +
@@ -51,7 +51,7 @@ const T = {
     welcome: name => `🃏 <b>Привет, ${name}!</b>\n\n<b>Дурак</b> — карточная игра онлайн с друзьями.\n\n` +
       `♠️ 2–6 игроков · переводной, подкидной, шулер\n💰 На старте 1000 ₸ игровых денег\n🎁 Ежедневный бонус, за друга +300 ₸\n💎 Алмазы, 👑 VIP, 🎙 рация, 💬 чат\n\n` +
       `👇 Нажмите кнопку ниже, чтобы открыть игру.`,
-    play: '🎮 Играть', invite: '📨 Пригласить друга', addGroup: '➕ Добавить в группу', shop: '💎 Магазин алмазов', top: '🏆 Рейтинг', help: '❓ Помощь',
+    play: '🎮 Играть', invite: '📨 Пригласить друга', addGroup: '➕ Добавить в группу', bShop: '💎 Магазин алмазов', bTop: '🏆 Рейтинг', bHelp: '❓ Помощь',
     openApp: '🎮 Открыть игру',
     help: `<b>🃏 Бот Дурак — команды</b>\n\n` +
       `/play — начать игру (в группе: открыть комнату)\n/top — лучшие игроки\n/profile — мой баланс\n/shop — 💎 купить алмазы\n/vip — 👑 о VIP\n/rules — правила\n/help — помощь\n\n` +
@@ -142,8 +142,8 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
     return { inline_keyboard: [
       [{ text: t.play, web_app: { url } }],
       [{ text: t.invite, switch_inline_query: '' }, { text: t.addGroup, url: `https://t.me/${me.username}?startgroup=play` }],
-      [{ text: t.shop, callback_data: 'shop' }, { text: t.top, callback_data: 'top' }],
-      [{ text: t.help, callback_data: 'help' }]
+      [{ text: t.bShop, callback_data: 'shop' }, { text: t.bTop, callback_data: 'top' }],
+      [{ text: t.bHelp, callback_data: 'help' }]
     ] };
   }
   function shopKeyboard(t) {
