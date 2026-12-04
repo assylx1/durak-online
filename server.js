@@ -306,7 +306,7 @@ async function onMessage(conn, msg) {
       user = { id: 'g' + gid, name: String(msg.name || 'Қонақ').slice(0, 24), guest: true };
     }
     conn.user = user;
-    let coins = null, stats = null, daily = false, diamonds = 0;
+    let coins = null, stats = null, daily = false, diamonds = 0, vipTrial = 1;
     const bonuses = [];
     if (!user.guest) {
       try {
@@ -315,12 +315,13 @@ async function onMessage(conn, msg) {
         // Шақыру сілтемесі: startapp=ref123 немесе ROOM_123
         const refRaw = String(msg.ref || '').match(/^\d{3,15}$/) ? msg.ref : ((user.startParam || '').match(/(?:^ref|_)(\d{3,15})$/) || [])[1];
         const refId = Number(refRaw);
-        if (isNew && refId && refId !== user.id && await store.referral(user.id, refId)) {
+        if (isNew && refId && refId !== user.id && await store.referral(user.id, refId, SHOP.REF_DIAMONDS)) {
           p = await store.getPlayer(user.id);
-          bonuses.push({ kind: 'ref', amount: createStore.REF_BONUS, coins: p.coins });
+          bonuses.push({ kind: 'ref', amount: createStore.REF_BONUS, coins: p.coins, dia: SHOP.REF_DIAMONDS });
           for (const c of conns) if (c.user && c.user.id === refId) {
             const rp = await store.getPlayer(refId);
-            send(c, { t: 'bonus', kind: 'refby', amount: createStore.REF_BONUS, coins: rp.coins, name: user.name });
+            send(c, { t: 'bonus', kind: 'refby', amount: createStore.REF_BONUS, coins: rp.coins, name: user.name, dia: SHOP.REF_DIAMONDS });
+            send(c, { t: 'me', diamonds: rp.diamonds });
           }
         }
         user.vipUntil = Number(p.vip_until || 0);
@@ -331,12 +332,12 @@ async function onMessage(conn, msg) {
         }
         coins = p.coins; stats = { games: p.games, wins: p.wins, losses: p.losses };
         daily = p.last_daily !== today();
-        diamonds = p.diamonds;
+        diamonds = p.diamonds; vipTrial = Number(p.vip_trial || 0);
       } catch (e) { console.error('db', e.message); }
     }
     send(conn, { t: 'me', id: user.id, name: user.name, photo: user.photo || null, guest: user.guest, coins, stats, bets: BETS, turns: TURNS, daily, admin: isAdmin(user),
       dailyAmount: createStore.DAILY_BONUS * (isVip(user) ? SHOP.VIP_DAILY_MULT : 1), refBonus: createStore.REF_BONUS,
-      diamonds, vipUntil: user.vipUntil || 0, shop: { packs: SHOP.PACKS, vip: SHOP.VIP_PLANS, rate: SHOP.EXCHANGE_RATE, dailyMult: SHOP.VIP_DAILY_MULT, rescueMult: SHOP.VIP_RESCUE_MULT }, bot: bot.username || null });
+      diamonds, vipUntil: user.vipUntil || 0, vipTrial, shop: { packs: SHOP.PACKS, vip: SHOP.VIP_PLANS, rate: SHOP.EXCHANGE_RATE, trialDays: SHOP.VIP_TRIAL_DAYS, dailyDia: SHOP.DAILY_DIAMONDS, refDia: SHOP.REF_DIAMONDS, dailyMult: SHOP.VIP_DAILY_MULT, rescueMult: SHOP.VIP_RESCUE_MULT }, bot: bot.username || null });
     bonuses.forEach(b => send(conn, { t: 'bonus', ...b }));
     return;
   }
@@ -345,7 +346,15 @@ async function onMessage(conn, msg) {
 
   if (msg.t === 'top') {
     const friends = msg.scope === 'friends' && !user.guest;
-    try { send(conn, { t: 'top', scope: friends ? 'friends' : 'all', list: await store.top(friends ? 50 : 20, friends ? user.id : null) }); }
+    try {
+      const list = await store.top(10, friends ? user.id : null);
+      let mine = null;
+      if (!friends && !user.guest && !list.some(p => p.id === user.id)) {
+        const [rank, p] = await Promise.all([store.rank(user.id), store.getPlayer(user.id)]);
+        if (rank && p) mine = { rank, id: user.id, name: p.name, photo: p.photo, coins: p.coins, wins: p.wins, vip_until: p.vip_until };
+      }
+      send(conn, { t: 'top', scope: friends ? 'friends' : 'all', list, mine });
+    }
     catch (e) { send(conn, { t: 'top', scope: msg.scope, list: [] }); }
     return;
   }
@@ -353,10 +362,11 @@ async function onMessage(conn, msg) {
   if (msg.t === 'daily') {
     if (user.guest) return;
     const amt = createStore.DAILY_BONUS * (isVip(user) ? SHOP.VIP_DAILY_MULT : 1);
-    const c = await store.claimDaily(user.id, today(), amt);
+    const c = await store.claimDaily(user.id, today(), amt, SHOP.DAILY_DIAMONDS);
     if (c == null) { send(conn, { t: 'error', msg: 'Бүгінгі бонусты алып қойдыңыз. Ертең келіңіз!' }); send(conn, { t: 'me', daily: false }); return; }
-    send(conn, { t: 'me', coins: c, daily: false });
-    send(conn, { t: 'bonus', kind: 'daily', amount: amt, coins: c });
+    const pd = await store.getPlayer(user.id);
+    send(conn, { t: 'me', coins: c, daily: false, diamonds: pd ? pd.diamonds : undefined });
+    send(conn, { t: 'bonus', kind: 'daily', amount: amt, coins: c, dia: SHOP.DAILY_DIAMONDS });
     return;
   }
   // ---------- дүкен ----------
@@ -372,11 +382,23 @@ async function onMessage(conn, msg) {
     if (user.guest) return;
     const plan = SHOP.VIP_PLANS.find(v => v.id === msg.plan);
     if (!plan) return;
-    const r = await store.buyVip(user.id, plan.cost, plan.days);
-    if (!r) { send(conn, { t: 'error', msg: 'Алмаз жетпейді' }); return; }
+    const byCoins = msg.cur === 'coins';
+    if (byCoins && !(plan.coins > 0)) return;
+    if (byCoins && inGame(user.id)) { send(conn, { t: 'error', msg: 'Ойын кезінде ₸-мен сатып алуға болмайды' }); return; }
+    const r = await store.buyVip(user.id, byCoins ? plan.coins : plan.cost, plan.days, byCoins ? 'coins' : 'diamonds');
+    if (!r) { send(conn, { t: 'error', msg: byCoins ? 'Ақша жетпейді' : 'Алмаз жетпейді' }); return; }
     setVip(user.id, r.vip_until);
-    pushMe(user.id, { diamonds: r.diamonds, vipUntil: r.vip_until, dailyAmount: createStore.DAILY_BONUS * SHOP.VIP_DAILY_MULT });
+    pushMe(user.id, { diamonds: r.diamonds, coins: r.coins, vipUntil: r.vip_until, dailyAmount: createStore.DAILY_BONUS * SHOP.VIP_DAILY_MULT });
     send(conn, { t: 'bonus', kind: 'vip', amount: plan.days, coins: null });
+    return;
+  }
+  if (msg.t === 'vip_trial') {
+    if (user.guest) return;
+    const r = await store.trialVip(user.id, SHOP.VIP_TRIAL_DAYS);
+    if (!r) { send(conn, { t: 'error', msg: 'Тегін VIP бұрын алынған' }); pushMe(user.id, { vipTrial: 1 }); return; }
+    setVip(user.id, r.vip_until);
+    pushMe(user.id, { vipUntil: r.vip_until, vipTrial: 1, dailyAmount: createStore.DAILY_BONUS * SHOP.VIP_DAILY_MULT });
+    send(conn, { t: 'bonus', kind: 'vip', amount: SHOP.VIP_TRIAL_DAYS, coins: null });
     return;
   }
   if (msg.t === 'exchange') {
@@ -574,6 +596,7 @@ setInterval(() => {
 }, 60e3);
 
 // Пайдаланушының барлық қосылымдарына 'me' жаңартуын жіберу
+function inGame(id) { for (const r of rooms.values()) if (r.game && !r.game.over && r.seats.some(x => x.user && x.user.id === id)) return true; return false; }
 function pushMe(id, data) { for (const c of conns) if (c.user && c.user.id === id) send(c, { t: 'me', ...data }); }
 function setVip(id, until) {
   for (const c of conns) if (c.user && c.user.id === id) c.user.vipUntil = until;
