@@ -355,6 +355,16 @@
   .vipcard ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
   .vipcard .plans { display: flex; gap: 8px; }
   .vipcard .plans .btn { flex: 1; min-width: 0; padding: 11px 6px; font-size: 14px; }
+  .vipcard .plans { flex-direction: column; }
+  .vprow { display: flex; align-items: center; gap: 8px; }
+  .vprow .vd { width: 64px; font-weight: 700; flex: none; }
+  .vprow .btn { flex: 1; }
+  .vprow .btn.coin { background: rgba(255,255,255,.14); color: #fff; box-shadow: none; }
+  .btn.trial { background: linear-gradient(135deg, #ffd76a, #f0a020); color: #3a2600; font-weight: 800; animation: vpulse 1.6s infinite; }
+  @keyframes vpulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,215,106,.55); } 50% { box-shadow: 0 0 0 8px rgba(255,215,106,0); } }
+  .freedia { font-size: 13px; line-height: 1.45; opacity: .9; }
+  .btn.glow { animation: vpulse 1.4s infinite; }
+  .toprow-me { margin-top: 6px; border-top: 1px dashed rgba(255,255,255,.25); padding-top: 6px; }
   .sw .lock { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; background: rgba(0,0,0,.45); border-radius: inherit; }
   .emopop button.vipe { position: relative; }
   .emopop button.locked { opacity: .45; }
@@ -647,7 +657,9 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     '💎 Дүкен': '💎 Магазин', '💎 Дүкен · {0} 💎': '💎 Магазин · {0} 💎', 'Сіздің алмазыңыз': 'Ваши алмазы', '⭐ Алмаз сатып алу (Telegram Stars)': '⭐ Купить алмазы (Telegram Stars)',
     '💱 Алмазды ойын ақшасына айырбастау': '💱 Обменять алмазы на игровые деньги', '1 💎 = {0} ₸': '1 💎 = {0} ₸', 'Айырбастау': 'Обменять', '{0} ₸ аласыз': 'Получите {0} ₸',
     'Ойын ақшасы: {0} ₸': 'Игровые деньги: {0} ₸', '+{0}% бонус': '+{0}% бонус', 'VIP белсенді: {0} дейін': 'VIP активен до {0}', 'VIP жоқ': 'VIP нет',
-    '{0} күн — {1} 💎': '{0} дн. — {1} 💎', '👑 Аватарда алтын жиек пен белгі': '👑 Золотая рамка и значок', '🎁 Күнделікті бонус ×{0}': '🎁 Ежедневный бонус ×{0}',
+    '{0} күн — {1} 💎': '{0} дн. — {1} 💎', '{0} күн': '{0} дн.', '🎁 {0} күн VIP — тегін!': '🎁 {0} дн. VIP — бесплатно!', 'Ақша жетпейді': 'Не хватает денег',
+    '💎 Тегін алмаз: күнделікті бонус +{0}, дос шақырсаң +{1}': '💎 Бесплатные алмазы: ежедневный бонус +{0}, за друга +{1}',
+    'Ойын кезінде ₸-мен сатып алуға болмайды': 'Во время игры нельзя покупать за ₸', 'Тегін VIP бұрын алынған': 'Бесплатный VIP уже получен', '👑 Аватарда алтын жиек пен белгі': '👑 Золотая рамка и значок', '🎁 Күнделікті бонус ×{0}': '🎁 Ежедневный бонус ×{0}',
     '🆘 Ақша таусылғанда көмек ×{0}': '🆘 Помощь при нуле ×{0}', '🃏 VIP карта сырттары мен үстел': '🃏 VIP-рубашки и стол', '😎 VIP смайликтер': '😎 VIP-смайлики',
     'Төлем тек Telegram ішінде жұмыс істейді': 'Оплата работает только внутри Telegram', '✅ Төлем сәтті! Алмаз түседі…': '✅ Оплата прошла! Алмазы зачисляются…',
     'Төлем тоқтатылды': 'Оплата отменена', '💎 +{0} алмаз түсті!': '💎 +{0} алмазов зачислено!', '👑 VIP қосылды: +{0} күн!': '👑 VIP активирован: +{0} дней!', '💱 +{0} ₸ айырбасталды': '💱 +{0} ₸ обменяно',
@@ -894,7 +906,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     } else if (m.t === 'bonus') {
       if (m.coins != null) me.coins = m.coins;
       renderMenu(); updateCoins(); if (!$('shopScreen').classList.contains('hidden')) renderShop();
-      toast(t(BONUS_TEXT[m.kind] || '+{0} ₸', m.amount, m.name || '')); Sound.play('coin'); notifyH('success');
+      toast(t(BONUS_TEXT[m.kind] || '+{0} ₸', m.amount, m.name || '') + (m.dia ? ' +' + m.dia + ' 💎' : '')); Sound.play('coin'); notifyH('success');
     } else if (m.t === 'joined') {
       if (!room || room.code !== m.code) { chatMsgs = (m.chat || []).slice(); unread = 0; updateUnread(); }
       mode = 'online';
@@ -914,7 +926,8 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
       const list = $('topList'); list.innerHTML = '';
       document.querySelectorAll('#topTabs button').forEach(b => b.classList.toggle('on', b.dataset.scope === m.scope));
       if (!m.list.length) list.innerHTML = `<div class="muted" style="text-align:center">${t('Әзірге бос')}</div>`;
-      m.list.forEach((p, i) => list.appendChild(prow(p.name + (p.id === me.id ? ' (' + t('сіз') + ')' : ''), p.id || p.name, `${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'}`, `${p.coins} ₸`, '', p.photo, Number(p.vip_until) > Date.now())));
+      m.list.slice(0, 10).forEach((p, i) => list.appendChild(prow(p.name + (p.id === me.id ? ' (' + t('сіз') + ')' : ''), p.id || p.name, `${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'}`, `${p.coins} ₸`, '', p.photo, Number(p.vip_until) > Date.now())));
+      if (m.mine) { const r = prow(m.mine.name + ' (' + t('сіз') + ')', m.mine.id, m.mine.rank + '.', `${m.mine.coins} ₸`, '', m.mine.photo, Number(m.mine.vip_until) > Date.now()); r.classList.add('toprow-me'); list.appendChild(r); }
       showScreen('topScreen');
     } else if (m.t === 'profile') {
       renderProfile(m.data);
@@ -1179,11 +1192,29 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     [t('👑 Аватарда алтын жиек пен белгі'), t('🎁 Күнделікті бонус ×{0}', sh.dailyMult), t('🆘 Ақша таусылғанда көмек ×{0}', sh.rescueMult), t('🃏 VIP карта сырттары мен үстел'), t('😎 VIP смайликтер')]
       .forEach(x => { const li = document.createElement('li'); li.textContent = x; $('vipPerks').appendChild(li); });
     const pl = $('vipPlans'); pl.innerHTML = '';
-    sh.vip.forEach(v => {
-      const b = document.createElement('button'); b.className = 'btn'; b.textContent = t('{0} күн — {1} 💎', v.days, v.cost);
-      b.onclick = () => { if ((me.diamonds || 0) < v.cost) { toast(t('Алмаз жетпейді')); return; } send({ t: 'vip_buy', plan: v.id }); };
+    if (!me.guest && !me.vipTrial && sh.trialDays) {
+      const b = document.createElement('button'); b.className = 'btn trial'; b.textContent = t('🎁 {0} күн VIP — тегін!', sh.trialDays);
+      b.onclick = () => { Sound.play('click'); send({ t: 'vip_trial' }); };
       pl.appendChild(b);
+    }
+    sh.vip.forEach(v => {
+      const row = document.createElement('div'); row.className = 'vprow';
+      const lb = document.createElement('div'); lb.className = 'vd'; lb.textContent = t('{0} күн', v.days); row.appendChild(lb);
+      const b = document.createElement('button'); b.className = 'btn'; b.textContent = v.cost + ' 💎';
+      b.onclick = () => { if (me.guest) return toast(t('Ойнау үшін ботты Telegram ішінен ашыңыз')); if ((me.diamonds || 0) < v.cost) { toast(t('Алмаз жетпейді')); return; } send({ t: 'vip_buy', plan: v.id }); };
+      row.appendChild(b);
+      if (v.coins > 0) {
+        const c = document.createElement('button'); c.className = 'btn coin'; c.textContent = v.coins + ' ₸';
+        c.onclick = () => { if (me.guest) return toast(t('Ойнау үшін ботты Telegram ішінен ашыңыз')); if ((me.coins || 0) < v.coins) { toast(t('Ақша жетпейді')); return; } send({ t: 'vip_buy', plan: v.id, cur: 'coins' }); };
+        row.appendChild(c);
+      }
+      pl.appendChild(row);
     });
+    if (sh.dailyDia || sh.refDia) {
+      const f = document.createElement('div'); f.className = 'freedia';
+      f.textContent = t('💎 Тегін алмаз: күнделікті бонус +{0}, дос шақырсаң +{1}', sh.dailyDia || 0, sh.refDia || 0);
+      pl.appendChild(f);
+    }
     $('exRate').textContent = t('1 💎 = {0} ₸', sh.rate);
     $('exBtn').textContent = t('Айырбастау');
   }
@@ -1607,6 +1638,8 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     const canPass = active && V.closing == null && s !== V.defender && V.table.length > 0 && !meP.passed;
     passBtn.classList.toggle('hidden', !canPass || (!V.taking && unbeaten() > 0));
     passBtn.textContent = t(V.taking ? 'Алсын' : 'Бито');
+    // Лақтыратын карта жоқ болса — «Бито» батырмасы жыпылықтап, басуды еске салады
+    passBtn.classList.toggle('glow', canPass && !V.hand.some(c => D.canAddT(V.table, V.players[V.defender].count, c)));
     takeBtn.textContent = t('Аламын');
     takeBtn.classList.toggle('hidden', !(active && V.closing == null && s === V.defender && !V.taking && unbeaten() > 0));
     $('catchBtn').textContent = t('🚨 Алдады!');
