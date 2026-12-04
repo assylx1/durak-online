@@ -627,7 +627,7 @@ const bot = createBot({
 // Render тегін серверін ұйықтатпау: 10 минут сайын өзіне сұраныс жібереді
 if (SELF_URL) setInterval(() => {
   https.get(SELF_URL.replace(/\/$/, '') + '/health', res => res.resume()).on('error', () => {});
-}, 10 * 60e3);
+}, 5 * 60e3);
 
 store.init()
   .then(() => console.log('Деректер қоры дайын:', store.kind))
