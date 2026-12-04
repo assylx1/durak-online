@@ -24,8 +24,9 @@ function memoryStore() {
       return { player: pub(p), isNew };
     },
     async getPlayer(id) { const p = players.get(id); return p ? pub(p) : null; },
-    async settle({ room, bet, ids, durakId }) {
+    async settle({ room, bet, ids, durakId, vipIds, winBonus, lossBack }) {
       const res = {};
+      const isV = id => (vipIds || []).includes(id);
       const known = ids.filter(id => players.has(id));
       const winners = known.filter(id => id !== durakId);
       let paid = 0;
@@ -40,8 +41,13 @@ function memoryStore() {
         const p = players.get(id);
         p.games++;
         let delta = 0;
-        if (durakId != null && id === durakId) { p.losses++; delta = -paid; }
-        else if (durakId != null) { p.wins++; p.coins += share; delta = share; }
+        if (durakId != null && id === durakId) {
+          const back = isV(id) ? Math.floor(paid * (lossBack || 0)) : 0;
+          p.losses++; p.coins += back; delta = back - paid;
+        } else if (durakId != null) {
+          const win = share + (isV(id) ? Math.floor(share * (winBonus || 0)) : 0);
+          p.wins++; p.coins += win; delta = win;
+        }
         rows.push({ id, delta, durak: id === durakId });
         res[id] = p.coins;
       }
@@ -239,7 +245,8 @@ function mysqlStore(url) {
       return norm(rows[0]) || null;
     },
     // Дурак әр жеңімпазға ставка төлейді (балансы жетпесе — барынша)
-    async settle({ room, bet, ids, durakId }) {
+    async settle({ room, bet, ids, durakId, vipIds, winBonus, lossBack }) {
+      const isV = id => (vipIds || []).includes(id);
       const conn = await pool.getConnection();
       try {
         await conn.beginTransaction();
@@ -253,11 +260,13 @@ function mysqlStore(url) {
         const deltas = {};
         for (const id of known) {
           if (durakId != null && id === durakId) {
-            await conn.execute('UPDATE players SET coins = coins - ?, games = games + 1, losses = losses + 1 WHERE tg_id = ?', [paid, id]);
-            deltas[id] = -paid;
+            const back = isV(id) ? Math.floor(paid * (lossBack || 0)) : 0;
+            await conn.execute('UPDATE players SET coins = coins - ?, games = games + 1, losses = losses + 1 WHERE tg_id = ?', [paid - back, id]);
+            deltas[id] = back - paid;
           } else if (durakId != null) {
-            await conn.execute('UPDATE players SET coins = coins + ?, games = games + 1, wins = wins + 1 WHERE tg_id = ?', [share, id]);
-            deltas[id] = share;
+            const win = share + (isV(id) ? Math.floor(share * (winBonus || 0)) : 0);
+            await conn.execute('UPDATE players SET coins = coins + ?, games = games + 1, wins = wins + 1 WHERE tg_id = ?', [win, id]);
+            deltas[id] = win;
           } else {
             await conn.execute('UPDATE players SET games = games + 1 WHERE tg_id = ?', [id]);
             deltas[id] = 0;

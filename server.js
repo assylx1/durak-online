@@ -12,7 +12,7 @@ const SHOP = require('./shop.js');
 
 const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
-const BETS = [50, 100, 200, 500, 1000];
+const BETS = [50, 100, 200, 500, 1000, 5000, 10000];   // 5000+ — тек VIP үстелдер
 const BET_MIN = 10, BET_MAX = 100000;      // өз ставкасын жазғанда
 const TURNS = [15, 30, 60];                // жүріс уақыты, секунд
 const HOLD_MS = 1500;                      // бито/алғаннан кейін карталар үстелде тұратын уақыт
@@ -182,7 +182,7 @@ function hostOf(room) {
 function roomInfo(room) {
   return {
     code: room.code, max: room.max, bet: room.bet, host: hostOf(room), transfer: room.transfer,
-    cheat: room.cheat, deck: room.deck, turn: room.turnMs / 1000, group: room.group ? room.group.title || '' : null,
+    cheat: room.cheat, deck: room.deck, turn: room.turnMs / 1000, vipOnly: !!room.vipOnly, group: room.group ? room.group.title || '' : null,
     players: room.seats.map(s => ({ id: s.user.id, name: s.user.name, photo: s.user.photo || null, online: !!s.conn, coins: s.coins, vip: isVip(s.user) }))
   };
 }
@@ -210,9 +210,9 @@ function openRooms() {
   for (const r of rooms.values()) {
     if (r.game || r.seats.length >= r.max || !r.seats.some(s => s.conn)) continue;
     const host = r.seats.find(s => s.user.id === r.host) || r.seats[0];
-    list.push({ code: r.code, host: host.user.name, players: r.seats.length, max: r.max, bet: r.bet, transfer: r.transfer, cheat: r.cheat, deck: r.deck, turn: r.turnMs / 1000 });
+    list.push({ code: r.code, host: host.user.name, hostVip: isVip(host.user), players: r.seats.length, max: r.max, bet: r.bet, transfer: r.transfer, cheat: r.cheat, deck: r.deck, turn: r.turnMs / 1000, vipOnly: !!r.vipOnly });
   }
-  return list.sort((a, b) => b.players - a.players).slice(0, 30);
+  return list.sort((a, b) => (b.vipOnly - a.vipOnly) || (b.players - a.players)).slice(0, 30);
 }
 
 function broadcast(room) {
@@ -270,10 +270,12 @@ async function finishGame(room) {
   const before = {};
   room.seats.forEach(s => { before[s.user.id] = s.coins; });
   let after = {};
-  if (ids.length) after = await store.settle({ room: room.code, bet: room.bet, ids, durakId });
+  const vipIds = room.seats.filter(s => !s.user.guest && isVip(s.user)).map(s => s.user.id);
+  if (ids.length) after = await store.settle({ room: room.code, bet: room.bet, ids, durakId, vipIds, winBonus: SHOP.VIP_WIN_BONUS, lossBack: SHOP.VIP_LOSS_BACK });
   room.result = {
     durak: durakSeat,
-    deltas: room.seats.map(s => (after[s.user.id] != null && before[s.user.id] != null ? after[s.user.id] - before[s.user.id] : 0))
+    deltas: room.seats.map(s => (after[s.user.id] != null && before[s.user.id] != null ? after[s.user.id] - before[s.user.id] : 0)),
+    vip: room.seats.map(s => vipIds.includes(s.user.id))
   };
   for (const s of room.seats) {
     if (after[s.user.id] == null) continue;
@@ -337,7 +339,7 @@ async function onMessage(conn, msg) {
     }
     send(conn, { t: 'me', id: user.id, name: user.name, photo: user.photo || null, guest: user.guest, coins, stats, bets: BETS, turns: TURNS, daily, admin: isAdmin(user),
       dailyAmount: createStore.DAILY_BONUS * (isVip(user) ? SHOP.VIP_DAILY_MULT : 1), refBonus: createStore.REF_BONUS,
-      diamonds, vipUntil: user.vipUntil || 0, vipTrial, shop: { packs: SHOP.PACKS, vip: SHOP.VIP_PLANS, rate: SHOP.EXCHANGE_RATE, trialDays: SHOP.VIP_TRIAL_DAYS, dailyDia: SHOP.DAILY_DIAMONDS, refDia: SHOP.REF_DIAMONDS, dailyMult: SHOP.VIP_DAILY_MULT, rescueMult: SHOP.VIP_RESCUE_MULT }, bot: bot.username || null });
+      diamonds, vipUntil: user.vipUntil || 0, vipTrial, shop: { packs: SHOP.PACKS, vip: SHOP.VIP_PLANS, rate: SHOP.EXCHANGE_RATE, trialDays: SHOP.VIP_TRIAL_DAYS, dailyDia: SHOP.DAILY_DIAMONDS, refDia: SHOP.REF_DIAMONDS, dailyMult: SHOP.VIP_DAILY_MULT, rescueMult: SHOP.VIP_RESCUE_MULT, winBonus: SHOP.VIP_WIN_BONUS, lossBack: SHOP.VIP_LOSS_BACK, betFrom: SHOP.VIP_BET_FROM }, bot: bot.username || null });
     bonuses.forEach(b => send(conn, { t: 'bonus', ...b }));
     return;
   }
@@ -382,18 +384,16 @@ async function onMessage(conn, msg) {
     if (user.guest) return;
     const plan = SHOP.VIP_PLANS.find(v => v.id === msg.plan);
     if (!plan) return;
-    const byCoins = msg.cur === 'coins';
-    if (byCoins && !(plan.coins > 0)) return;
-    if (byCoins && inGame(user.id)) { send(conn, { t: 'error', msg: 'Ойын кезінде ₸-мен сатып алуға болмайды' }); return; }
-    const r = await store.buyVip(user.id, byCoins ? plan.coins : plan.cost, plan.days, byCoins ? 'coins' : 'diamonds');
-    if (!r) { send(conn, { t: 'error', msg: byCoins ? 'Ақша жетпейді' : 'Алмаз жетпейді' }); return; }
+    // VIP тек алмазбен сатылады
+    const r = await store.buyVip(user.id, plan.cost, plan.days, 'diamonds');
+    if (!r) { send(conn, { t: 'error', msg: 'Алмаз жетпейді' }); return; }
     setVip(user.id, r.vip_until);
     pushMe(user.id, { diamonds: r.diamonds, coins: r.coins, vipUntil: r.vip_until, dailyAmount: createStore.DAILY_BONUS * SHOP.VIP_DAILY_MULT });
     send(conn, { t: 'bonus', kind: 'vip', amount: plan.days, coins: null });
     return;
   }
   if (msg.t === 'vip_trial') {
-    if (user.guest) return;
+    if (user.guest || !(SHOP.VIP_TRIAL_DAYS > 0)) return;
     const r = await store.trialVip(user.id, SHOP.VIP_TRIAL_DAYS);
     if (!r) { send(conn, { t: 'error', msg: 'Тегін VIP бұрын алынған' }); pushMe(user.id, { vipTrial: 1 }); return; }
     setVip(user.id, r.vip_until);
@@ -461,11 +461,14 @@ async function onMessage(conn, msg) {
     const cheat = !!msg.cheat;
     const turnMs = (TURNS.includes(msg.turn | 0) ? (msg.turn | 0) : 30) * 1000;
     if (bet > 0 && user.guest) { send(conn, { t: 'error', msg: 'Ойнау үшін ботты Telegram ішінен ашыңыз' }); return; }
+    // VIP үстел: өзі таңдаса немесе ставка жоғары болса — тек VIP ойыншылар кіреді
+    const vipOnly = !!msg.vipOnly || bet >= SHOP.VIP_BET_FROM;
+    if (vipOnly && !isVip(user)) { send(conn, { t: 'error', msg: bet >= SHOP.VIP_BET_FROM ? `${SHOP.VIP_BET_FROM} ₸ және одан жоғары ставка — тек VIP үшін 👑` : 'VIP үстелді тек VIP аша алады 👑' }); return; }
     const coins = await balanceOf(user);
     if (bet > 0 && (coins == null || coins < bet * (max - 1))) { send(conn, { t: 'error', msg: `Балансыңыз жетпейді: кемінде ${bet * (max - 1)} ₸ керек` }); return; }
     leaveRoom(conn);
     const code = newCode();
-    const room = { code, max, bet, transfer, cheat, deck, turnMs, host: user.id, seats: [], game: null, result: null, touched: Date.now() };
+    const room = { code, max, bet, transfer, cheat, deck, turnMs, vipOnly, host: user.id, seats: [], game: null, result: null, touched: Date.now() };
     rooms.set(code, room);
     room.seats.push({ user, conn, coins });
     conn.room = code;
@@ -488,6 +491,8 @@ async function onMessage(conn, msg) {
     }
     if (room.game && !room.game.over) { send(conn, { t: 'error', msg: 'Ойын басталып кетті' }); return; }
     if (room.seats.length >= room.max) { send(conn, { t: 'error', msg: 'Бөлме толы' }); return; }
+    if (room.vipOnly && !isVip(user)) { send(conn, { t: 'error', msg: 'Бұл үстел тек VIP үшін 👑' }); return; }
+    if (room.kicked && room.kicked.has(user.id)) { send(conn, { t: 'error', msg: 'Сізді бұл үстелден шығарып жіберген' }); return; }
     if (room.bet > 0 && user.guest) { send(conn, { t: 'error', msg: 'Ойнау үшін ботты Telegram ішінен ашыңыз' }); return; }
     const coins = await balanceOf(user);
     if (room.bet > 0 && (coins == null || coins < needCoins(room))) { send(conn, { t: 'error', msg: `Балансыңыз жетпейді: кемінде ${needCoins(room)} ₸ керек` }); return; }
@@ -495,6 +500,7 @@ async function onMessage(conn, msg) {
     room.seats.push({ user, conn, coins });
     conn.room = room.code;
     send(conn, { t: 'joined', code: room.code, chat: room.chat || [] });
+    if (isVip(user)) sysChat(room, '👑 VIP {0} үстелге келді!', user.name);
     if (!room.game && room.seats.length === room.max) startGame(room);
     else broadcast(room);
     return;
@@ -506,6 +512,20 @@ async function onMessage(conn, msg) {
   if (seatIdx < 0) return;
 
   if (msg.t === 'leave') { leaveRoom(conn); send(conn, { t: 'left' }); return; }
+
+  // VIP үстел иесі ойын басталғанға дейін ойыншыны шығара алады
+  if (msg.t === 'kick') {
+    if (hostOf(room) !== user.id) return;
+    if (!isVip(user)) { send(conn, { t: 'error', msg: 'Ойыншыны шығару — тек VIP үшін 👑' }); return; }
+    if (room.game && !room.game.over) { send(conn, { t: 'error', msg: 'Ойын кезінде шығаруға болмайды' }); return; }
+    const target = room.seats[msg.seat | 0];
+    if (!target || target.user.id === user.id) return;
+    room.seats = room.seats.filter(x => x !== target);
+    (room.kicked = room.kicked || new Set()).add(target.user.id);
+    if (target.conn) { target.conn.room = null; send(target.conn, { t: 'left' }); send(target.conn, { t: 'error', msg: 'Үстел иесі сізді шығарып жіберді' }); }
+    broadcast(room);
+    return;
+  }
 
   if (msg.t === 'chat') {
     const text = String(msg.text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -596,6 +616,11 @@ setInterval(() => {
 }, 60e3);
 
 // Пайдаланушының барлық қосылымдарына 'me' жаңартуын жіберу
+function sysChat(room, text, name) {
+  const m = { t: 'chat', sys: true, seat: -1, id: 0, name: '', text, arg: name || '', at: Date.now(), vip: true };
+  room.chat = (room.chat || []).concat([m]).slice(-40);
+  room.seats.forEach(s => s.conn && send(s.conn, m));
+}
 function inGame(id) { for (const r of rooms.values()) if (r.game && !r.game.over && r.seats.some(x => x.user && x.user.id === id)) return true; return false; }
 function pushMe(id, data) { for (const c of conns) if (c.user && c.user.id === id) send(c, { t: 'me', ...data }); }
 function setVip(id, until) {
@@ -607,7 +632,7 @@ function createGroupRoom(group, opts) {
   const bet = Math.min(BET_MAX, Math.max(BET_MIN, opts.bet | 0 || 100));
   const max = Math.min(6, Math.max(2, opts.max | 0 || 4));
   const code = newCode();
-  const room = { code, max, bet, transfer: true, cheat: false, deck: 36, turnMs: 30000, host: group.creator.id, seats: [], game: null, result: null, touched: Date.now(), group: { ...group, msgId: null, sig: null } };
+  const room = { code, max, bet, transfer: true, cheat: false, deck: 36, turnMs: 30000, vipOnly: bet >= SHOP.VIP_BET_FROM, host: group.creator.id, seats: [], game: null, result: null, touched: Date.now(), group: { ...group, msgId: null, sig: null } };
   rooms.set(code, room);
   room.group.sig = JSON.stringify(lobbyInfo(room));
   console.log(`[group] ${group.title} (${group.chatId}): бөлме ${code}`);

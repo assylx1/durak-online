@@ -364,6 +364,9 @@
   @keyframes vpulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,215,106,.55); } 50% { box-shadow: 0 0 0 8px rgba(255,215,106,0); } }
   .freedia { font-size: 13px; line-height: 1.45; opacity: .9; }
   .btn.glow { animation: vpulse 1.4s infinite; }
+  .msg.sys { align-self: center; max-width: 92%; background: linear-gradient(135deg, rgba(255,215,106,.25), rgba(160,112,10,.25)); border: 1px solid rgba(255,215,106,.45); border-radius: 12px; text-align: center; font-weight: 600; color: #ffe7a3; }
+  .kick { margin-left: 6px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(255,80,80,.25); color: #fff; font-size: 13px; cursor: pointer; flex: none; }
+  .vipbadge { font-size: 11px; color: #ffd76a; font-weight: 700; margin-left: 4px; }
   .toprow-me { margin-top: 6px; border-top: 1px dashed rgba(255,255,255,.25); padding-top: 6px; }
   .sw .lock { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; background: rgba(0,0,0,.45); border-radius: inherit; }
   .emopop button.vipe { position: relative; }
@@ -451,6 +454,8 @@
       <div class="muted" data-t>Перевод</div>
       <div class="seg" id="trSeg"></div>
       <details class="more" id="moreOpts"><summary data-t>Қосымша баптаулар</summary><div>
+        <div class="muted" data-t>👑 VIP үстел (тек VIP ойыншылар)</div>
+        <div class="seg" id="vipSeg"></div>
         <div class="muted" data-t>Шулер режимі (алдауға болады)</div>
         <div class="seg" id="cheatSeg"></div>
         <div class="muted" data-t>Колода</div>
@@ -657,7 +662,15 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     '💎 Дүкен': '💎 Магазин', '💎 Дүкен · {0} 💎': '💎 Магазин · {0} 💎', 'Сіздің алмазыңыз': 'Ваши алмазы', '⭐ Алмаз сатып алу (Telegram Stars)': '⭐ Купить алмазы (Telegram Stars)',
     '💱 Алмазды ойын ақшасына айырбастау': '💱 Обменять алмазы на игровые деньги', '1 💎 = {0} ₸': '1 💎 = {0} ₸', 'Айырбастау': 'Обменять', '{0} ₸ аласыз': 'Получите {0} ₸',
     'Ойын ақшасы: {0} ₸': 'Игровые деньги: {0} ₸', '+{0}% бонус': '+{0}% бонус', 'VIP белсенді: {0} дейін': 'VIP активен до {0}', 'VIP жоқ': 'VIP нет',
-    '{0} күн — {1} 💎': '{0} дн. — {1} 💎', '{0} күн': '{0} дн.', '🎁 {0} күн VIP — тегін!': '🎁 {0} дн. VIP — бесплатно!', 'Ақша жетпейді': 'Не хватает денег',
+    '{0} күн — {1} 💎': '{0} дн. — {1} 💎', '👑 VIP үстел (тек VIP ойыншылар)': '👑 VIP-стол (только VIP-игроки)', '👑 Иә': '👑 Да',
+    '{0} ₸ және одан жоғары ставка — тек VIP үшін 👑': 'Ставка от {0} ₸ — только для VIP 👑', 'VIP үстелді тек VIP аша алады 👑': 'VIP-стол может открыть только VIP 👑',
+    'Шығару': 'Выгнать', '{0} үстелден шығарылсын ба?': 'Выгнать {0} со стола?', '👑 VIP {0} үстелге келді!': '👑 VIP {0} за столом!',
+    'Бұл үстел тек VIP үшін 👑': 'Этот стол только для VIP 👑', 'Сізді бұл үстелден шығарып жіберген': 'Вас выгнали с этого стола', 'Үстел иесі сізді шығарып жіберді': 'Хозяин стола выгнал вас',
+    'Ойыншыны шығару — тек VIP үшін 👑': 'Выгонять игроков может только VIP 👑', 'Ойын кезінде шығаруға болмайды': 'Во время игры выгонять нельзя',
+    '🏆 Жеңгенде ұтыс +{0}%': '🏆 Выигрыш +{0}%', '🛡 Дурак болсаң, ақшаның {0}%-ы қайтады': '🛡 Если остался дураком — вернётся {0}%',
+    '💰 {0} ₸+ ставкалы VIP үстелдер': '💰 VIP-столы со ставкой от {0} ₸', '🔒 Тек VIP кіретін жабық үстел ашу': '🔒 Закрытые столы только для VIP',
+    '🚪 Өз үстеліңнен ойыншыны шығару': '🚪 Выгонять игроков со своего стола', '📣 Үстелге кіргенде бәріне хабарланады': '📣 Все видят, когда ты входишь',
+    '👑 Аватарда алтын жиек, чатта алтын есім': '👑 Золотая рамка и золотое имя в чате', '{0} күн': '{0} дн.', '🎁 {0} күн VIP — тегін!': '🎁 {0} дн. VIP — бесплатно!', 'Ақша жетпейді': 'Не хватает денег',
     '💎 Тегін алмаз: күнделікті бонус +{0}, дос шақырсаң +{1}': '💎 Бесплатные алмазы: ежедневный бонус +{0}, за друга +{1}',
     'Ойын кезінде ₸-мен сатып алуға болмайды': 'Во время игры нельзя покупать за ₸', 'Тегін VIP бұрын алынған': 'Бесплатный VIP уже получен', '👑 Аватарда алтын жиек пен белгі': '👑 Золотая рамка и значок', '🎁 Күнделікті бонус ×{0}': '🎁 Ежедневный бонус ×{0}',
     '🆘 Ақша таусылғанда көмек ×{0}': '🆘 Помощь при нуле ×{0}', '🃏 VIP карта сырттары мен үстел': '🃏 VIP-рубашки и стол', '😎 VIP смайликтер': '😎 VIP-смайлики',
@@ -697,6 +710,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     let x;
     if ((x = m.match(/^Балансыңыз жетпейді: кемінде (\d+) ₸ керек$/))) return `Не хватает баланса: нужно минимум ${x[1]} ₸`;
     if ((x = m.match(/^(.*): балансы жетпейді$/))) return `${x[1]}: не хватает баланса`;
+    if ((x = m.match(/^(\d+) ₸ және одан жоғары ставка — тек VIP үшін 👑$/))) return `Ставка от ${x[1]} ₸ — только для VIP 👑`;
     return m;
   }
   function applyLang() {
@@ -819,6 +833,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
       el.appendChild(b);
     });
   }
+  let roomVip = false;
   function renderMenu() {
     const maxP = D.maxPlayersFor(roomDeck);
     if (roomMax > maxP) roomMax = maxP;
@@ -826,10 +841,11 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     const isPreset = presets.includes(roomBet);
     seg($('maxSeg'), Array.from({ length: maxP - 1 }, (_, i) => i + 2), roomMax, v => String(v), v => { roomMax = v; store.set('durakMax', v); renderMenu(); });
     seg($('betSeg'), [...presets, 'custom'], customBet || !isPreset ? 'custom' : roomBet,
-      v => v === 'custom' ? (isPreset ? '✎' : roomBet + '') : (v >= 1000 ? v / 1000 + 'k' : v + ''),
-      v => { if (v === 'custom') { customBet = true; $('betInput').value = isPreset ? '' : roomBet; renderMenu(); setTimeout(() => $('betInput').focus(), 50); } else { customBet = false; roomBet = v; store.set('durakBet', v); renderMenu(); } });
+      v => v === 'custom' ? (isPreset ? '✎' : roomBet + '') : ((me.shop && v >= me.shop.betFrom ? '👑' : '') + (v >= 1000 ? v / 1000 + 'k' : v + '')),
+      v => { if (v !== 'custom' && me.shop && v >= me.shop.betFrom && !vipNow()) { toast(t('{0} ₸ және одан жоғары ставка — тек VIP үшін 👑', me.shop.betFrom)); return; } if (v === 'custom') { customBet = true; $('betInput').value = isPreset ? '' : roomBet; renderMenu(); setTimeout(() => $('betInput').focus(), 50); } else { customBet = false; roomBet = v; store.set('durakBet', v); renderMenu(); } });
     $('betCustom').classList.toggle('hidden', !customBet);
     seg($('trSeg'), [true, false], roomTransfer, v => t(v ? '↪ Бар' : '✕ Жоқ'), v => { roomTransfer = v; store.set('durakTr', v); renderMenu(); });
+    seg($('vipSeg'), [false, true], roomVip && vipNow(), v => t(v ? '👑 Иә' : '✕ Жоқ'), v => { if (v && !vipNow()) { toast(t('VIP үстелді тек VIP аша алады 👑')); return; } roomVip = v; renderMenu(); });
     seg($('cheatSeg'), [false, true], roomCheat, v => t(v ? '🃏 Бар' : '✕ Жоқ'), v => { roomCheat = v; store.set('durakCheat', v); renderMenu(); });
     seg($('deckSeg'), [24, 36, 52], roomDeck, v => String(v), v => { roomDeck = v; store.set('durakDeck', v); renderMenu(); });
     seg($('turnSeg'), me.turns, roomTurn, v => t('{0} с', v), v => { roomTurn = v; store.set('durakTurn', v); renderMenu(); });
@@ -852,6 +868,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
   }
   function roomTags(r) {
     const tags = [[r.bet + ' ₸', 'gold'], [t(r.transfer ? 'перевод' : 'подкидной'), '']];
+    if (r.vipOnly) tags.unshift(['👑 VIP', 'gold']);
     if (r.cheat) tags.push(['🃏 ' + t('шулер'), 'red']);
     if (r.deck && r.deck !== 36) tags.push([t('{0} карта', r.deck), '']);
     if (r.turn && r.turn !== 30) tags.push(['⏱ ' + r.turn + 'с', '']);
@@ -865,9 +882,9 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     if (!roomsList.length) { el.innerHTML = `<div class="muted" style="text-align:center">${t('Ашық бөлме жоқ — өзіңіз құрыңыз!')}</div>`; return; }
     roomsList.forEach(r => {
       const row = document.createElement('div'); row.className = 'roomrow';
-      const av = document.createElement('div'); av.className = 'avatar'; av.style.cssText = 'width:36px;height:36px;font-size:14px;padding:2px'; setAvatar(av, r.host, r.code, null);
+      const av = document.createElement('div'); av.className = 'avatar' + (r.hostVip ? ' vip' : ''); av.style.cssText = 'width:36px;height:36px;font-size:14px;padding:2px'; setAvatar(av, r.host, r.code, null);
       const info = document.createElement('div'); info.className = 'rinfo';
-      const nm = document.createElement('div'); nm.className = 'rname'; nm.textContent = r.host;
+      const nm = document.createElement('div'); nm.className = 'rname' + (r.hostVip ? ' vipname' : ''); nm.textContent = (r.hostVip ? '👑 ' : '') + r.host;
       info.appendChild(nm); info.appendChild(roomTags(r));
       const cnt = document.createElement('div'); cnt.className = 'rcount'; cnt.textContent = r.players + '/' + r.max;
       row.append(av, info, cnt);
@@ -992,7 +1009,16 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     const tg2 = $('lobbyTags'); tg2.innerHTML = ''; tg2.appendChild(roomTags(room)); tg2.firstChild.style.justifyContent = 'center';
     $('lobbyInfo').textContent = t('{0} / {1} ойыншы · ставка {2} ₸', room.players.length, room.max, room.bet);
     const list = $('lobbyList'); list.innerHTML = '';
-    room.players.forEach((p, i) => list.appendChild(prow(p.name + (i === mySeat ? ' (' + t('сіз') + ')' : ''), p.id, p.id === room.host ? '🏠' : '', p.online ? (p.coins != null ? p.coins + ' ₸' : '') : t('офлайн'), '', p.photo, p.vip)));
+    const canKick = room.host === me.id && vipNow();
+    room.players.forEach((p, i) => {
+      const r = prow(p.name + (i === mySeat ? ' (' + t('сіз') + ')' : ''), p.id, p.id === room.host ? '🏠' : '', p.online ? (p.coins != null ? p.coins + ' ₸' : '') : t('офлайн'), '', p.photo, p.vip);
+      if (canKick && i !== mySeat) {
+        const k = document.createElement('button'); k.className = 'kick'; k.textContent = '✕'; k.title = t('Шығару');
+        k.onclick = () => { if (confirm(t('{0} үстелден шығарылсын ба?', p.name))) send({ t: 'kick', seat: i }); };
+        r.appendChild(k);
+      }
+      list.appendChild(r);
+    });
     for (let i = room.players.length; i < room.max; i++) { const d = document.createElement('div'); d.className = 'p'; d.innerHTML = `<span class="muted">${t('Бос орын…')}</span>`; list.appendChild(d); }
     const host = room.host === me.id;
     $('startBtn').classList.toggle('hidden', !host);
@@ -1140,6 +1166,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     const list = $('chatList'); list.innerHTML = '';
     if (!chatMsgs.length) list.innerHTML = `<div class="chatempty">${t('Әзірге хабар жоқ. Бірінші болып жазыңыз!')}</div>`;
     chatMsgs.forEach(m => {
+      if (m.sys) { const d = document.createElement('div'); d.className = 'msg sys'; d.textContent = t(m.text, m.arg); list.appendChild(d); return; }
       const d = document.createElement('div'); d.className = 'msg' + (m.id === me.id ? ' mine' : '') + (m.vip ? ' vip' : '');
       const [c1] = colorFor(m.id);
       d.innerHTML = '<div class="who"></div><span class="tx"></span><span class="tm"></span>';
@@ -1158,6 +1185,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
   function closeChat() { chatOpen = false; $('chatPanel').classList.add('hidden'); $('chatInput').blur(); }
   function onChat(m) {
     chatMsgs.push(m); if (chatMsgs.length > 60) chatMsgs.shift();
+    if (m.sys) { if (chatOpen) renderChat(); toast(t(m.text, m.arg)); Sound.play('coin'); return; }
     if (chatOpen) renderChat();
     else if (m.id !== me.id) { unread++; updateUnread(); }
     if (m.id !== me.id) { Sound.play('pop'); haptic('light'); }
@@ -1189,7 +1217,9 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     });
     $('vipStatus').innerHTML = vipNow() ? '<span class="viptag">VIP</span> ' + t('VIP белсенді: {0} дейін', new Date(me.vipUntil).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'kk-KZ')) : t('VIP жоқ');
     $('vipPerks').innerHTML = '';
-    [t('👑 Аватарда алтын жиек пен белгі'), t('🎁 Күнделікті бонус ×{0}', sh.dailyMult), t('🆘 Ақша таусылғанда көмек ×{0}', sh.rescueMult), t('🃏 VIP карта сырттары мен үстел'), t('😎 VIP смайликтер')]
+    [t('🏆 Жеңгенде ұтыс +{0}%', Math.round((sh.winBonus || 0) * 100)), t('🛡 Дурак болсаң, ақшаның {0}%-ы қайтады', Math.round((sh.lossBack || 0) * 100)),
+     t('💰 {0} ₸+ ставкалы VIP үстелдер', sh.betFrom || 5000), t('🔒 Тек VIP кіретін жабық үстел ашу'), t('🚪 Өз үстеліңнен ойыншыны шығару'),
+     t('📣 Үстелге кіргенде бәріне хабарланады'), t('👑 Аватарда алтын жиек, чатта алтын есім'), t('🎁 Күнделікті бонус ×{0}', sh.dailyMult), t('🆘 Ақша таусылғанда көмек ×{0}', sh.rescueMult), t('🃏 VIP карта сырттары мен үстел'), t('😎 VIP смайликтер')]
       .forEach(x => { const li = document.createElement('li'); li.textContent = x; $('vipPerks').appendChild(li); });
     const pl = $('vipPlans'); pl.innerHTML = '';
     if (!me.guest && !me.vipTrial && sh.trialDays) {
@@ -1808,7 +1838,8 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     for (let i = 0; i < V.n; i++) if (!order.includes(i)) order.push(i);
     order.forEach((i, pos) => {
       const delta = result && result.deltas ? result.deltas[i] : null;
-      const right = delta ? (delta > 0 ? '+' : '') + delta + ' ₸' : (i === o.durak ? t('дурак') : '');
+      const vipR = result && result.vip && result.vip[i];
+      const right = (delta ? (delta > 0 ? '+' : '') + delta + ' ₸' : (i === o.durak ? t('дурак') : '')) + (vipR && delta ? ' 👑' : '');
       list.appendChild(prow(names[i] || '?', ids[i] || i, i === o.durak ? '🃏' : ['🥇', '🥈', '🥉', '4.', '5.'][pos] || '', right, delta > 0 ? 'plus' : delta < 0 ? 'minus' : (i === o.durak ? 'minus' : ''), photos[i], room && room.players[i] && room.players[i].vip));
     });
     const host = room && room.host === me.id;
@@ -1820,7 +1851,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
   // ====================== БАТЫРМАЛАР ======================
   $('passBtn').onclick = () => act({ type: 'pass' });
   $('takeBtn').onclick = () => act({ type: 'take' });
-  $('createBtn').onclick = () => { $('menuErr').textContent = ''; Sound.play('click'); send({ t: 'create', max: roomMax, bet: roomBet, transfer: roomTransfer, cheat: roomCheat, deck: roomDeck, turn: roomTurn }); };
+  $('createBtn').onclick = () => { $('menuErr').textContent = ''; Sound.play('click'); send({ t: 'create', vipOnly: roomVip && vipNow(), max: roomMax, bet: roomBet, transfer: roomTransfer, cheat: roomCheat, deck: roomDeck, turn: roomTurn }); };
   $('betOk').onclick = () => {
     const v = Math.trunc(Number($('betInput').value));
     if (!(v >= 10 && v <= 100000)) { toast('10 — 100000 ₸'); return; }
