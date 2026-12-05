@@ -171,6 +171,8 @@
   .me { position: relative; z-index: 3; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
   .me .label { display: flex; justify-content: center; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); height: 18px; }
   #hand { position: relative; height: calc(var(--card-h) + 34px); margin: 0 6px; }
+  #hand.two { height: calc(var(--card-h) + 82px); }
+  #hand.two .card.sel { z-index: 250 !important; }
   #hand .card { position: absolute; bottom: 8px; transition: transform .18s cubic-bezier(.3,1.4,.6,1), box-shadow .18s, filter .18s; transform-origin: 50% 120%; }
   #hand .card.dim { filter: brightness(.72) saturate(.7); }
   #hand .card.playable { box-shadow: 0 0 0 2px rgba(94,230,160,.85), 0 10px 18px rgba(0,0,0,.45); }
@@ -2218,9 +2220,18 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     // --- менің қолым ---
     const hand = $('hand'); hand.innerHTML = '';
     const H = V.hand, n = H.length, W = hand.clientWidth || 360;
-    const cw = 60, gap = n > 1 ? Math.min(48, (W - cw - 8) / (n - 1)) : 0;
-    const total = cw + gap * Math.max(0, n - 1);
-    const left0 = (W - total) / 2;
+    // Карта көп болса — екі қатар: әр картаның бұрышы (мәні мен масты) анық көрініп, оңай басылады
+    const cw = 60, MIN_GAP = 30;
+    const perRow = Math.max(2, Math.floor((W - cw - 8) / MIN_GAP) + 1);
+    const rows = n > perRow ? 2 : 1, rowSize = rows === 2 ? Math.ceil(n / 2) : n;
+    hand.classList.toggle('two', rows === 2);
+    const slot = i => {
+      const r = rows === 2 && i >= rowSize ? 1 : 0, j = r ? i - rowSize : i, m = r ? n - rowSize : rowSize;
+      const gap = m > 1 ? Math.min(48, (W - cw - 8) / (m - 1)) : 0;
+      const left0 = (W - (cw + gap * Math.max(0, m - 1))) / 2;
+      const off = j - (m - 1) / 2, half = Math.max(1, (m - 1) / 2);
+      return { left: left0 + j * gap, rot: off * Math.min(4, 26 / Math.max(m, 1)), lift: (off / half) * (off / half) * 8 + (rows === 2 && r === 0 ? -48 : 0), z: r * 100 + j + 1 };
+    };
     const active = !V.over && !V.players[s].out;
     const newHand = [];
     H.forEach((c, i) => {
@@ -2228,12 +2239,10 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
       const ok = o.add || o.beat || o.transfer;
       const honestOk = ok && !o.cheat || o.transfer;
       const el = cardEl(c, (c.s === V.trump ? 'trumpmark ' : '') + (selCard === D.key(c) ? 'sel ' : '') + (honestOk ? 'playable' : (ok ? '' : (active && (V.table.length || s === V.attacker) ? 'dim' : ''))));
-      const off = i - (n - 1) / 2;
-      const rot = off * Math.min(5, 34 / Math.max(n, 1));
-      const lift = Math.abs(off) * Math.abs(off) * 0.9;
-      el.style.left = (left0 + i * gap) + 'px';
-      el.style.transform = `translateY(${lift - (honestOk ? 14 : 0) - (selCard === D.key(c) ? 12 : 0)}px) rotate(${rot}deg)`;
-      el.style.zIndex = i + 1;
+      const P = slot(i);
+      el.style.left = P.left + 'px';
+      el.style.transform = `translateY(${P.lift - (honestOk ? 14 : 0) - (selCard === D.key(c) ? 12 : 0)}px) rotate(${P.rot}deg)`;
+      el.style.zIndex = P.z;
       attachDrag(el, c);
       hand.appendChild(el);
       if (!prevHand.has(D.key(c))) newHand.push({ el, i });

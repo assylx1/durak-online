@@ -9,6 +9,8 @@ const isVipP = p => Number(p && p.vip_until) > Date.now();
 const bar = (cur, need, n = 10) => { const k = Math.max(0, Math.min(n, Math.round(n * cur / Math.max(1, need)))); return '▰'.repeat(k) + '▱'.repeat(n - k); };
 const kzDate = ts => new Date(Number(ts) + 5 * 3600e3).toISOString().slice(0, 10).split('-').reverse().join('.');
 const MEDALS = ['🥇', '🥈', '🥉'];
+// Ойыншы атын басқанда оның Telegram профилі ашылады
+const ulink = (id, name) => /^\d+$/.test(String(id || '')) ? `<a href="tg://user?id=${id}">${esc(name)}</a>` : esc(name);
 
 const T = {
   kk: {
@@ -33,7 +35,7 @@ const T = {
     privateOnly: 'Бұл команда ботпен жеке чатта ғана жұмыс істейді 👉',
     openPrivate: '💬 Ботқа жазу',
     groupLobby: (r, creator) => {
-      const lines = r.players.map((p, i) => `${i + 1}. ${p.vip ? '👑 ' : '👤 '}${esc(p.name)}`);
+      const lines = r.players.map((p, i) => `${i + 1}. ${p.vip ? '👑 ' : '👤 '}${ulink(p.id, p.name)}`);
       for (let i = r.players.length; i < r.max; i++) lines.push(`${i + 1}. ▫️ <i>бос орын…</i>`);
       const st = r.state === 'playing' ? '🎮 <b>Ойын жүріп жатыр!</b>' : r.state === 'over' ? `🏁 <b>Ойын аяқталды!</b>${r.durak ? `\n🃏 Дурак: <b>${esc(r.durak)}</b>` : ''}${r.winners ? `\n🏆 ${r.winners}` : ''}` : '✋ «Қосылу» басыңыз — қосымшаны ашудың қажеті жоқ.\n▶ Үстел иесі «Бастау» басқанда ойын басталады.';
       return `🃏 <b>ДУРАК</b> · бөлме <code>${r.code}</code>\n${esc(creator)} ойын ашты\n${LINE}\n` +
@@ -99,7 +101,7 @@ const T = {
     privateOnly: 'Эта команда работает только в личном чате с ботом 👉',
     openPrivate: '💬 Написать боту',
     groupLobby: (r, creator) => {
-      const lines = r.players.map((p, i) => `${i + 1}. ${p.vip ? '👑 ' : '👤 '}${esc(p.name)}`);
+      const lines = r.players.map((p, i) => `${i + 1}. ${p.vip ? '👑 ' : '👤 '}${ulink(p.id, p.name)}`);
       for (let i = r.players.length; i < r.max; i++) lines.push(`${i + 1}. ▫️ <i>свободно…</i>`);
       const st = r.state === 'playing' ? '🎮 <b>Игра идёт!</b>' : r.state === 'over' ? `🏁 <b>Игра окончена!</b>${r.durak ? `\n🃏 Дурак: <b>${esc(r.durak)}</b>` : ''}${r.winners ? `\n🏆 ${r.winners}` : ''}` : '✋ Нажмите «Войти» — открывать приложение не нужно.\n▶ Игра начнётся, когда хозяин стола нажмёт «Начать».';
       return `🃏 <b>ДУРАК</b> · комната <code>${r.code}</code>\n${esc(creator)} открыл игру\n${LINE}\n` +
@@ -455,6 +457,9 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
     clearTimeout(pendingEdits.get(room.code));
     pendingEdits.set(room.code, setTimeout(() => {
       pendingEdits.delete(room.code);
+      if (!room.group.msgId) return;
+      const info = hooks.lobbyInfo(room);
+      if (info.state === 'over') return;   // нәтижені announce жібереді, жиын хабары өшіріледі
       const t = T[room.group.lang] || T.kk;
       api('editMessageText', {
         chat_id: room.group.chatId, message_id: room.group.msgId, parse_mode: 'HTML',
@@ -486,7 +491,7 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
   const stage = (g, n) => n <= 2 ? { name: tl(g).fin, img: 'tfinal' } : n <= 4 ? { name: tl(g).semi, img: 'tsemi' } : { name: tl(g).q, img: 'tq' };
   function regCaption(g, i) {
     const x = tl(g);
-    const lines = i.players.map((n, k) => `${k + 1}. 👤 ${esc(n)}`);
+    const lines = i.players.map((n, k) => `${k + 1}. 👤 ${ulink(i.ids && i.ids[k], n)}`);
     for (let k = i.players.length; k < i.size; k++) lines.push(`${k + 1}. ▫️ <i>${x.free}</i>`);
     return `🏟 <b>${x.reg}</b> · <code>${i.id}</code>\n${LINE}\n👥 ${x.players}: <b>${i.players.length}/${i.size}</b>\n💰 ${x.fee}: <b>${fmt(i.fee)} ₸</b> · 🏆 ${x.pool}: <b>${fmt(i.fee * i.size)} ₸</b>\n${LINE}\n${lines.join('\n')}\n${LINE}\n` +
       (i.state === 'wait' ? x.regHint(i.waitMin) : i.state === 'cancel' ? '❌' : x.started);
@@ -511,7 +516,7 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
   async function tourneyRound(g, i) {
     const x = tl(g), st = stage(g, i.n);
     if (i.round === 0) tourneyReg(g, i);
-    const rows = i.matches.map((m, k) => m.b ? `${k + 1}. <b>${esc(m.a)}</b> 🆚 <b>${esc(m.b)}</b>` : `${k + 1}. <b>${esc(m.a)}</b> — ${x.bye}`);
+    const rows = i.matches.map((m, k) => m.b ? `${k + 1}. <b>${ulink(m.aId, m.a)}</b> 🆚 <b>${ulink(m.bId, m.b)}</b>` : `${k + 1}. <b>${ulink(m.aId, m.a)}</b> — ${x.bye}`);
     const cap = `⚔️ <b>${st.name}</b> · <code>${i.id}</code>\n` + (i.round > 0 ? x.prevDone + '\n' : '') + `${LINE}\n${rows.join('\n')}\n${LINE}\n🏆 ${x.pool}: <b>${fmt(i.pool)} ₸</b>\n\n${x.go}`;
     const kb = i.matches.filter(m => m.b && m.room && !m.w).slice(0, 8).map(m => [{ text: `▶ ${m.a} — ${m.b}`.slice(0, 60), url: appLink(m.room) }]);
     await sendPhoto(g.chatId, st.img, cap, kb.length ? { reply_markup: { inline_keyboard: kb } } : undefined);
@@ -528,10 +533,21 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
     if (!room.group) return;
     const t = T[room.group.lang] || T.kk;
     const ru = room.group.lang === 'ru';
+    const res = info.results || [];
+    const sign = d => d > 0 ? `+${fmt(d)} ₸` : d < 0 ? `−${fmt(-d)} ₸` : '';
+    const lines = res.filter(r => !r.durak).map(r => `🏆 ${ulink(r.id, r.name)}${r.delta ? ' · <b>' + sign(r.delta) + '</b>' : ''}`)
+      .concat(res.filter(r => r.durak).map(r => `🃏 ${ru ? 'Дурак' : 'Дурак'}: ${ulink(r.id, r.name)}${r.delta ? ' · <b>' + sign(r.delta) + '</b>' : ''} 😅`));
     const text = `🏁 <b>${t.gameOver}!</b> · <code>${room.code}</code>\n${LINE}\n` +
-      (info.winners ? `🏆 ${esc(info.winners)}\n` : '') + (info.durak ? `🃏 ${ru ? 'Дурак' : 'Дурак'}: <b>${esc(info.durak)}</b> 😅` : '') +
-      `\n\n${ru ? 'Ещё партию? Напишите' : 'Тағы ойнайық па? Жазыңыз:'} <code>/play</code>`;
-    send(room.group.chatId, text, { reply_parameters: room.group.msgId ? { message_id: room.group.msgId, allow_sending_without_reply: true } : undefined });
+      (lines.length ? lines.join('\n') : (info.winners ? `🏆 ${esc(info.winners)}\n` : '') + (info.durak ? `🃏 Дурак: <b>${esc(info.durak)}</b> 😅` : '')) +
+      `\n${LINE}\n${ru ? 'Ещё партию? Напишите' : 'Тағы ойнайық па? Жазыңыз:'} <code>/play</code>`;
+    // Жиын (набор) хабарын өшіріп, тек нәтижені қалдырамыз
+    const old = room.group.msgId;
+    room.group.msgId = null;
+    clearTimeout(pendingEdits.get(room.code)); pendingEdits.delete(room.code);
+    send(room.group.chatId, text);
+    if (old) api('deleteMessage', { chat_id: room.group.chatId, message_id: old }).then(ok => {
+      if (!ok) api('editMessageText', { chat_id: room.group.chatId, message_id: old, parse_mode: 'HTML', text: `🃏 <b>ДУРАК</b> · <code>${room.code}</code> — ${t.gameOver} ✅`, reply_markup: { inline_keyboard: [] } });
+    });
   }
 
   return { enabled: true, path, secret, handle, setup, createInvoiceLink, createSubLink, setSubCanceled, notify, appLink, refund, updateLobby, announce, tourneyReg, tourneyRound, tourneyMatch, tourneyChamp, tourneyCancel, get username() { return me.username; } };

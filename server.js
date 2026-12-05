@@ -199,7 +199,8 @@ function lobbyInfo(room) {
     if (room.result && room.result.deltas) winners = room.seats.map((s, i) => room.result.deltas[i] > 0 ? `${s.user.name} +${room.result.deltas[i]} ₸` : null).filter(Boolean).join(', ') || null;
   }
   return { code: room.code, bet: room.bet, max: room.max, transfer: room.transfer, cheat: room.cheat,
-    players: room.seats.map(s => ({ name: s.user.name, vip: isVip(s.user) })),
+    players: room.seats.map(s => ({ id: s.user.id, name: s.user.name, vip: isVip(s.user) })),
+    results: g && g.over ? room.seats.map((s, i) => ({ id: s.user.id, name: s.user.name, durak: g.over.durak === i, delta: room.result && room.result.deltas ? room.result.deltas[i] | 0 : 0 })) : null,
     state: g ? (g.over ? 'over' : 'playing') : 'lobby', durak, winners };
 }
 function syncGroup(room) {
@@ -1004,8 +1005,8 @@ function tourneyInfo(t) {
   const nm = id => { const p = t.players.find(x => x.id === id); return p ? p.name : ''; };
   return {
     id: t.id, size: t.size, fee: t.fee, pool: t.fee * t.players.length, state: t.state, round: t.round,
-    players: t.players.map(p => p.name), n: r.length * 2 - r.filter(m => !m.b).length,
-    matches: r.map(m => ({ a: m.a ? m.a.name : null, b: m.b ? m.b.name : null, w: m.w ? nm(m.w) : null, room: m.room || null })),
+    players: t.players.map(p => p.name), ids: t.players.map(p => p.id), n: r.length * 2 - r.filter(m => !m.b).length,
+    matches: r.map(m => ({ a: m.a ? m.a.name : null, b: m.b ? m.b.name : null, aId: m.a ? m.a.id : null, bId: m.b ? m.b.id : null, w: m.w ? nm(m.w) : null, room: m.room || null })),
     winner: t.winner ? t.winner.name : null, waitMin: SHOP.TOURNEY.waitMin
   };
 }
