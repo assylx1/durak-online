@@ -2,7 +2,7 @@
 (function () {
   const SANS = '"Segoe UI", Arial, "DejaVu Sans", sans-serif';
   const SERIF = 'Georgia, "Times New Roman", "DejaVu Serif", serif';
-  const SIZES = { avatar: [640, 640], banner: [1280, 640], desc: [640, 360], vip: [1280, 640], win: [1280, 640], weekly: [1280, 640], bonus: [1280, 640] };
+  const SIZES = { avatar: [640, 640], banner: [1280, 640], desc: [640, 360], vip: [1280, 640], win: [1280, 640], weekly: [1280, 640], bonus: [1280, 640], treg: [1280, 640], tq: [1280, 640], tsemi: [1280, 640], tfinal: [1280, 640] };
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   function felt(c, W, H, a, b) {
     const g = c.createRadialGradient(W / 2, H * 0.42, 10, W / 2, H / 2, Math.max(W, H) * 0.75);
@@ -130,6 +130,38 @@
       card(c, cx + Math.sin(rad) * w * 1.1, cy - Math.cos(rad) * w * 1.1 + w * 1.1 + Math.abs(a) * w * 0.004, w, w * 1.42, a, k[0], k[1], k[2]);
     });
   }
+  // Турнир кестесі: екі жақтан 4+4 орын, ортада кубок. hi — жарқырайтын баған (0 іріктеу, 1 жартылай финал, 2 финал)
+  function bracket(c, W, H, hi) {
+    const top = H * 0.36, bot = H * 0.94, bw = 150, bh = 42, cx = W / 2;
+    const colX = [70, 250, 430];
+    const ys = col => { const n = 4 >> col, out = []; for (let i = 0; i < n; i++) out.push(top + (bot - top) * (i + 0.5) / n); return out; };
+    for (const side of [-1, 1]) {
+      const X = x => side < 0 ? x : W - x - bw;
+      for (let col = 0; col < 3; col++) {
+        ys(col).forEach((y, i) => {
+          // байланыс сызықтары
+          c.save(); c.strokeStyle = col < hi ? 'rgba(247,210,87,0.9)' : 'rgba(255,255,255,0.35)'; c.lineWidth = 4;
+          if (col < 2) {
+            const ny = ys(col + 1)[i >> 1], x1 = side < 0 ? X(colX[col]) + bw : X(colX[col]), x2 = side < 0 ? X(colX[col + 1]) : X(colX[col + 1]) + bw, mx = (x1 + x2) / 2;
+            c.beginPath(); c.moveTo(x1, y); c.lineTo(mx, y); c.lineTo(mx, ny); c.lineTo(x2, ny); c.stroke();
+          } else {
+            const x1 = side < 0 ? X(colX[col]) + bw : X(colX[col]), x2 = cx + side * 90;
+            c.beginPath(); c.moveTo(x1, y); c.lineTo(x2, y); c.stroke();
+          }
+          c.restore();
+          c.save(); rr(c, X(colX[col]), y - bh / 2, bw, bh, 12);
+          if (col === hi) { const g = c.createLinearGradient(0, y - bh / 2, 0, y + bh / 2); g.addColorStop(0, '#fff3b0'); g.addColorStop(1, '#e0a91f'); c.shadowColor = 'rgba(255,210,80,0.9)'; c.shadowBlur = 22; c.fillStyle = g; }
+          else c.fillStyle = col < hi ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.35)';
+          c.fill(); c.shadowColor = 'transparent'; c.lineWidth = 2; c.strokeStyle = 'rgba(247,210,87,0.7)'; c.stroke();
+          c.fillStyle = col === hi ? '#5a3a00' : 'rgba(255,255,255,0.7)'; c.font = `bold 22px ${SERIF}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+          c.fillText(['♠', '♥', '♣', '♦'][(i + col + (side > 0 ? 2 : 0)) % 4], X(colX[col]) + bw / 2, y + 1);
+          c.restore();
+        });
+      }
+    }
+    glow(c, cx, (top + bot) / 2, 170, hi === 2 ? 'rgba(255,215,90,0.55)' : 'rgba(255,215,90,0.25)');
+    trophy(c, cx, (top + bot) / 2 + 5, hi === 2 ? 190 : 150);
+  }
   function draw(kind, canvas) {
     const [W, H] = SIZES[kind];
     canvas = canvas || document.createElement('canvas'); canvas.width = W; canvas.height = H;
@@ -185,6 +217,23 @@
       crown(c, W / 2, H * 0.62 - 150 - 70, 110);
       trophy(c, W / 2 - 230, H * 0.62 - 110 - 55, 90); trophy(c, W / 2 + 230, H * 0.62 - 80 - 55, 90);
       title(c, 'АПТА ЧЕМПИОНЫ', W / 2, H * 0.8, 92, { max: W * 0.9 });
+    } else if (kind === 'treg') {
+      felt(c, W, H, '#8a1c2b', '#22040a');
+      rays(c, W * 0.25, H * 0.5, H * 0.8, 24, 'rgba(255,220,120,0.08)');
+      glow(c, W * 0.25, H * 0.5, H * 0.6, 'rgba(255,215,90,0.4)');
+      trophy(c, W * 0.25, H * 0.48, 300);
+      title(c, 'ТУРНИР', W * 0.66, H * 0.28, 150, { max: W * 0.52 });
+      sub(c, 'тіркелу ашық — қатыс та, жең!', W * 0.66, H * 0.45, 36);
+      chipRow(c, ['4 · 8 · 16 ойыншы', 'Жарна → қор'], W * 0.66, H * 0.63, 28, 'rgba(255,200,60,0.18)');
+      chipRow(c, ['Жеңімпаз бүкіл қорды алады'], W * 0.66, H * 0.78, 28, 'rgba(255,200,60,0.18)');
+    } else if (kind === 'tq' || kind === 'tsemi' || kind === 'tfinal') {
+      const hi = { tq: 0, tsemi: 1, tfinal: 2 }[kind];
+      const col = [['#16707a', '#03191d'], ['#5b2a8a', '#12061f'], ['#a8261b', '#2a0603']][hi];
+      felt(c, W, H, col[0], col[1]);
+      if (hi === 2) rays(c, W / 2, H * 0.65, W * 0.8, 30, 'rgba(255,225,120,0.08)');
+      title(c, ['ІРІКТЕУ', 'ЖАРТЫЛАЙ ФИНАЛ', 'ФИНАЛ'][hi], W / 2, H * 0.14, hi === 2 ? 110 : 96, { max: W * 0.86 });
+      sub(c, ['отборочный тур', 'полуфинал', 'финал'][hi] + ' · турнир', W / 2, H * 0.27, 32);
+      bracket(c, W, H, hi);
     } else if (kind === 'bonus') {
       felt(c, W, H, '#1f8a4c', '#063d20');
       glow(c, W * 0.24, H * 0.5, H * 0.6, 'rgba(255,215,90,0.35)');
