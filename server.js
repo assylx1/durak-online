@@ -32,7 +32,7 @@ const today = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10)
 // ---------- статикалық файлдар ----------
 const FILES = { '/index.html': 'text/html; charset=utf-8', '/engine.js': 'application/javascript; charset=utf-8', '/icon.jpg': 'image/jpeg' };
 // Бот суреттері
-for (const n of ['avatar', 'banner', 'desc', 'vip', 'win', 'weekly', 'bonus']) FILES['/img/' + n + '.jpg'] = 'image/jpeg';
+for (const n of ['avatar', 'banner', 'desc', 'vip', 'win', 'weekly', 'bonus', 'treg', 'tq', 'tsemi', 'tfinal']) FILES['/img/' + n + '.jpg'] = 'image/jpeg';
 const server = http.createServer((req, res) => {
   let p = (req.url || '/').split('?')[0];
   if (p === '/') p = '/index.html';
@@ -998,6 +998,17 @@ function tourneyView(t, uid) {
     waitEnds: t.created + SHOP.TOURNEY.waitMin * 60e3
   };
 }
+// Топқа жіберілетін турнир мәліметі
+function tourneyInfo(t) {
+  const r = t.rounds[t.round] || [];
+  const nm = id => { const p = t.players.find(x => x.id === id); return p ? p.name : ''; };
+  return {
+    id: t.id, size: t.size, fee: t.fee, pool: t.fee * t.players.length, state: t.state, round: t.round,
+    players: t.players.map(p => p.name), n: r.length * 2 - r.filter(m => !m.b).length,
+    matches: r.map(m => ({ a: m.a ? m.a.name : null, b: m.b ? m.b.name : null, w: m.w ? nm(m.w) : null, room: m.room || null })),
+    winner: t.winner ? t.winner.name : null, waitMin: SHOP.TOURNEY.waitMin
+  };
+}
 function tourneyList(uid) {
   return [...tourneys.values()].filter(t => t.state === 'wait' || t.players.some(p => p.id === uid)).map(t => tourneyView(t, uid));
 }
@@ -1039,6 +1050,7 @@ async function onTourneyMessage(conn, user, msg) {
     t.players.push({ id: user.id, name: user.name, photo: user.photo || null });
     console.log(`[tourney] ${t.id}: ${user.name} (${t.players.length}/${t.size})`);
     await persistTourneys();
+    if (t.group) bot.tourneyReg(t.group, tourneyInfo(t));
     if (t.players.length === t.size) startTourney(t); else pushTourney(t);
     send(conn, { t: 'tourneys', list: tourneyList(user.id) });
     return;
@@ -1049,7 +1061,8 @@ async function onTourneyMessage(conn, user, msg) {
     if (t.state !== 'wait') { send(conn, { t: 'error', msg: 'Турнир басталғаннан кейін шығуға болмайды' }); return; }
     t.players = t.players.filter(p => p.id !== user.id);
     await giveCoins(user.id, t.fee);
-    if (!t.players.length) tourneys.delete(t.id);
+    if (!t.players.length && !t.group) tourneys.delete(t.id);
+    if (t.group) bot.tourneyReg(t.group, tourneyInfo(t));
     await persistTourneys();
     pushTourney(t);
     send(conn, { t: 'tourneys', list: tourneyList(user.id) });
@@ -1061,6 +1074,52 @@ async function onTourneyMessage(conn, user, msg) {
     if (m && rooms.has(m.room)) await onMessage(conn, { t: 'join', code: m.room });
     else send(conn, { t: 'tourney', data: t ? tourneyView(t, user.id) : null });
   }
+}
+// Топта турнир ашу (/tournament [жарна] [өлшем])
+function createGroupTourney(group, opts) {
+  const size = SHOP.TOURNEY.sizes.includes(opts.size | 0) ? opts.size | 0 : SHOP.TOURNEY.sizes[0];
+  const fee = SHOP.TOURNEY.fees.includes(opts.fee | 0) ? opts.fee | 0 : SHOP.TOURNEY.fees[0];
+  const t = { id: 'T' + (tSeq++) + crypto.randomBytes(2).toString('hex').toUpperCase(), size, fee, players: [], state: 'wait', round: 0, rounds: [], created: Date.now(), creatorName: group.creator.name, group: { chatId: group.chatId, lang: group.lang, title: group.title, msgId: null } };
+  tourneys.set(t.id, t);
+  console.log(`[tourney] ${t.id} топта ашылды: ${group.title} (${size} ойыншы, ${fee} ₸)`);
+  return tourneyInfo(t);
+}
+async function groupTourneyAction(kind, id, tgUser, lang) {
+  const ru = lang === 'ru', L = (kk, r) => ru ? r : kk;
+  const t = tourneys.get(String(id || ''));
+  if (!t || t.state === 'done') return { msg: L('Турнир жабылған. Жаңасы: /tournament', 'Турнир закрыт. Новый: /tournament') };
+  const uid = Number(tgUser.id);
+  const name = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ').trim() || tgUser.username || 'Ойыншы';
+  const inIt = t.players.some(p => p.id === uid);
+  if (kind === 'join') {
+    if (inIt) return { ok: true, msg: L('Сіз тіркелгенсіз ✅', 'Вы уже записаны ✅') };
+    if (t.state !== 'wait') return { msg: L('Турнир басталып кетті', 'Турнир уже начался') };
+    if (t.players.length >= t.size) return { msg: L('Турнир толы', 'Турнир заполнен') };
+    if (tourneyOf(uid)) return { msg: L('Сіз басқа турнирге тіркелгенсіз', 'Вы записаны на другой турнир') };
+    if (inGame(uid)) return { msg: L('Алдымен ойынды аяқтаңыз', 'Сначала закончите игру') };
+    const { player } = await store.upsertPlayer({ id: uid, name: name.slice(0, 64), username: tgUser.username || null, photo: null });
+    const c = await store.addCoins(uid, -t.fee);
+    if (c == null) return { msg: L(`Балансыңыз жетпейді: ${t.fee} ₸ керек`, `Не хватает денег: нужно ${t.fee} ₸`) };
+    pushMe(uid, { coins: c });
+    if (t.state !== 'wait' || t.players.length >= t.size || tourneyOf(uid)) { await giveCoins(uid, t.fee); return { msg: L('Үлгермей қалдыңыз — турнир толды', 'Не успели — турнир заполнен') }; }
+    t.players.push({ id: uid, name: player.name || name, photo: player.photo || null });
+    console.log(`[tourney] ${t.id}: ${name} чаттан (${t.players.length}/${t.size})`);
+    await persistTourneys();
+    bot.tourneyReg(t.group, tourneyInfo(t));
+    if (t.players.length === t.size) startTourney(t); else pushTourney(t);
+    return { ok: true, msg: L(`Тіркелдіңіз! −${t.fee} ₸ · ${t.players.length}/${t.size}`, `Вы записаны! −${t.fee} ₸ · ${t.players.length}/${t.size}`) };
+  }
+  if (kind === 'leave') {
+    if (!inIt) return { msg: L('Сіз тіркелмегенсіз', 'Вы не записаны') };
+    if (t.state !== 'wait') return { msg: L('Турнир басталғаннан кейін шығуға болмайды', 'После начала выйти нельзя') };
+    t.players = t.players.filter(p => p.id !== uid);
+    await giveCoins(uid, t.fee);
+    await persistTourneys();
+    bot.tourneyReg(t.group, tourneyInfo(t));
+    pushTourney(t);
+    return { ok: true, msg: L(`Шықтыңыз, +${t.fee} ₸ қайтарылды`, `Вы вышли, +${t.fee} ₸ возвращено`) };
+  }
+  return { msg: '' };
 }
 function shuffled(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function startTourney(t) {
@@ -1078,6 +1137,7 @@ function startRound(t) {
     createMatchRoom(t, m, mi);
   });
   pushTourney(t);
+  if (t.group) bot.tourneyRound(t.group, tourneyInfo(t));
   if (t.rounds[t.round].every(m => m.w)) advanceTourney(t);
 }
 function createMatchRoom(t, m, mi) {
@@ -1111,6 +1171,7 @@ function tourneyMatchDone(room) {
   const loser = t.players.find(p => p.id === loseSeat.user.id);
   if (loser) loser.out = true;
   pushTourney(t);
+  if (t.group) bot.tourneyMatch(t.group, tourneyInfo(t), winSeat.user.name, loseSeat.user.name);
   if (t.rounds[t.round].every(x => x.w)) setTimeout(() => advanceTourney(t), 5000);
 }
 function advanceTourney(t) {
@@ -1142,6 +1203,7 @@ async function finishTourney(t, champ) {
     console.log(`[tourney] ${t.id} чемпион: ${champ.name} +${pool} ₸`);
   }
   pushTourney(t);
+  if (t.group) bot.tourneyChamp(t.group, tourneyInfo(t));
   await persistTourneys();
   setTimeout(() => tourneys.delete(t.id), 15 * 60e3);
 }
@@ -1154,6 +1216,7 @@ setInterval(async () => {
     for (const p of t.players) await giveCoins(p.id, t.fee).catch(() => {});
     console.log(`[tourney] ${t.id} толмады — ${t.players.length} ойыншыға ақша қайтарылды`);
     pushTourney(t);
+    if (t.group) bot.tourneyCancel(t.group, tourneyInfo(t));
     tourneys.delete(t.id);
     await persistTourneys();
   }
@@ -1250,7 +1313,8 @@ async function onSub(id, exp, charge) {
 const bot = createBot({
   token: BOT_TOKEN, publicUrl: SELF_URL, store,
   hooks: {
-    createGroupRoom, lobbyInfo, onSub, groupAction,
+    createGroupRoom, lobbyInfo, onSub, groupAction, createGroupTourney, groupTourneyAction,
+    tourneyGroup: id => { const t = tourneys.get(id); return t ? t.group : null; },
     onDiamonds(id, total, added) {
       pushMe(id, { diamonds: total });
       for (const c of conns) if (c.user && c.user.id === id) send(c, { t: 'bonus', kind: 'diamonds', amount: added, coins: null });

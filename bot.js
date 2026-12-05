@@ -22,14 +22,14 @@ const T = {
     openApp: '🎮 Ойынды ашу',
     help: `❓ <b>Дурак боты — көмек</b>\n${LINE}\n` +
       `🎮 /play — ойын бастау\n👤 /profile — менің профилім\n🏆 /top — үздік ойыншылар\n📅 /weekly — апталық рейтинг\n🏟 /tournament — турнирлер\n🎯 /quests — күнделікті тапсырмалар\n💎 /shop — алмаз дүкені\n👑 /vip — VIP мүмкіндіктері\n📜 /rules — ойын ережесі\n${LINE}\n` +
-      `👥 <b>Топта ойнау:</b> ботты топқа қосып, <code>/play</code> жазыңыз. Ставка мен ойыншы саны: <code>/play 200 4</code>\n\n` +
+      `👥 <b>Топта ойнау:</b> ботты топқа қосып, <code>/play</code> жазыңыз. Ставка мен ойыншы саны: <code>/play 200 4</code>\n🏟 <b>Топта турнир:</b> <code>/tournament 500 8</code> — жарна мен ойыншы саны\n\n` +
       `📨 <b>Inline:</b> кез келген чатта <code>@BOT</code> деп жазып, досыңызды шақырыңыз.`,
     rules: `📜 <b>Дурак ережесі</b>\n${LINE}\n` +
       `• Әркім 6 картадан алады, соңғы карта — козырь.\n• Шабуылдаушы карта тастайды, қорғанушы оны үлкен картамен немесе козырьмен жабады.\n` +
       `• Басқалар үстелдегі мәндегі карталарды лақтыра алады (6-дан көп емес).\n• Жаба алмасаңыз — «Аламын».\n` +
       `• <b>Перевод</b>: дәл сондай мәндегі картамен шабуылды келесі ойыншыға аударасыз.\n• <b>Шулер</b>: алдауға болады, бірақ ұсталсаңыз — бәрін аласыз.\n` +
       `• Карталарынан соңғы құтылмаған ойыншы — <b>ДУРАК</b> 🃏, ол әр жеңімпазға ставка төлейді.`,
-    groupHello: title => `👋 Сәлем, <b>${title}</b>!\n\nМен — <b>Дурак</b> ботымын 🃏\n${LINE}\n▶ Ойын бастау: <code>/play</code>\n💰 Ставка мен ойыншы саны: <code>/play 200 4</code>\n🏆 Үздіктер: <code>/top</code>`,
+    groupHello: title => `👋 Сәлем, <b>${title}</b>!\n\nМен — <b>Дурак</b> ботымын 🃏\n${LINE}\n▶ Ойын бастау: <code>/play</code>\n💰 Ставка мен ойыншы саны: <code>/play 200 4</code>\n🏟 Турнир: <code>/tournament 500 8</code> (жарна, ойыншы саны)\n🏆 Үздіктер: <code>/top</code>`,
     privateOnly: 'Бұл команда ботпен жеке чатта ғана жұмыс істейді 👉',
     openPrivate: '💬 Ботқа жазу',
     groupLobby: (r, creator) => {
@@ -88,14 +88,14 @@ const T = {
     openApp: '🎮 Открыть игру',
     help: `❓ <b>Бот Дурак — помощь</b>\n${LINE}\n` +
       `🎮 /play — начать игру\n👤 /profile — мой профиль\n🏆 /top — лучшие игроки\n📅 /weekly — недельный рейтинг\n🏟 /tournament — турниры\n🎯 /quests — ежедневные задания\n💎 /shop — магазин алмазов\n👑 /vip — возможности VIP\n📜 /rules — правила\n${LINE}\n` +
-      `👥 <b>Игра в группе:</b> добавьте бота в группу и напишите <code>/play</code>. Ставка и игроки: <code>/play 200 4</code>\n\n` +
+      `👥 <b>Игра в группе:</b> добавьте бота в группу и напишите <code>/play</code>. Ставка и игроки: <code>/play 200 4</code>\n🏟 <b>Турнир в группе:</b> <code>/tournament 500 8</code> — взнос и число игроков\n\n` +
       `📨 <b>Inline:</b> в любом чате напишите <code>@BOT</code> и пригласите друга.`,
     rules: `📜 <b>Правила дурака</b>\n${LINE}\n` +
       `• Каждому по 6 карт, последняя карта — козырь.\n• Атакующий ходит, защищающийся бьёт старшей картой той же масти или козырем.\n` +
       `• Остальные подкидывают карты тех же достоинств (не больше 6).\n• Не можете отбиться — «Беру».\n` +
       `• <b>Перевод</b>: картой того же достоинства переводите атаку на следующего.\n• <b>Шулер</b>: можно жульничать, но если поймают — берёте всё.\n` +
       `• Кто последним остался с картами — <b>ДУРАК</b> 🃏, он платит ставку каждому победителю.`,
-    groupHello: title => `👋 Привет, <b>${title}</b>!\n\nЯ — бот <b>Дурак</b> 🃏\n${LINE}\n▶ Начать игру: <code>/play</code>\n💰 Ставка и игроки: <code>/play 200 4</code>\n🏆 Лучшие: <code>/top</code>`,
+    groupHello: title => `👋 Привет, <b>${title}</b>!\n\nЯ — бот <b>Дурак</b> 🃏\n${LINE}\n▶ Начать игру: <code>/play</code>\n💰 Ставка и игроки: <code>/play 200 4</code>\n🏟 Турнир: <code>/tournament 500 8</code> (взнос, игроков)\n🏆 Лучшие: <code>/top</code>`,
     privateOnly: 'Эта команда работает только в личном чате с ботом 👉',
     openPrivate: '💬 Написать боту',
     groupLobby: (r, creator) => {
@@ -149,7 +149,7 @@ const langOf = u => (u && /^(ru|uk|be)/.test(u.language_code || '') ? 'ru' : 'kk
 const userName = u => [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.username || 'Ойыншы';
 
 module.exports = function createBot({ token, publicUrl, store, hooks }) {
-  if (!token) return { enabled: false, handle: async () => {}, path: null, setup: async () => {}, createInvoiceLink: async () => null, createSubLink: async () => null, setSubCanceled: async () => null, notify: async () => null, updateLobby() {}, announce() {}, refund: async () => ({ error: 'бот жоқ' }) };
+  if (!token) return { enabled: false, handle: async () => {}, path: null, setup: async () => {}, createInvoiceLink: async () => null, createSubLink: async () => null, setSubCanceled: async () => null, notify: async () => null, updateLobby() {}, announce() {}, tourneyReg() {}, tourneyRound() {}, tourneyMatch() {}, tourneyChamp() {}, tourneyCancel() {}, refund: async () => ({ error: 'бот жоқ' }) };
   const API = 'https://api.telegram.org/bot' + token + '/';
   const secret = crypto.createHash('sha256').update('durak-webhook:' + token).digest('hex').slice(0, 40);
   const path = '/tg/' + secret.slice(0, 24);
@@ -166,7 +166,7 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
   }
   const send = (chat_id, text, extra) => api('sendMessage', { chat_id, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...(extra || {}) });
   // Суреттер: /img/<name>.jpg (сервер береді). Сурет жіберілмесе — мәтінмен жібереміз
-  const IMG_V = '2';
+  const IMG_V = '3';
   const img = name => publicUrl ? publicUrl.replace(/\/$/, '') + '/img/' + name + '.jpg?v=' + IMG_V : null;
   async function sendPhoto(chat_id, name, caption, extra) {
     const url = img(name);
@@ -199,7 +199,7 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
       const t = T[lc], language_code = lc === 'kk' ? undefined : 'ru';
       const c = t.cmds;
       const priv = ['play', 'profile', 'top', 'weekly', 'tournament', 'quests', 'shop', 'vip', 'rules', 'help', 'paysupport', 'terms'].map(k => ({ command: k, description: c[k] }));
-      const grp = ['play', 'top', 'weekly', 'rules', 'help'].map(k => ({ command: k, description: c[k] }));
+      const grp = ['play', 'tournament', 'top', 'weekly', 'rules', 'help'].map(k => ({ command: k, description: c[k] }));
       await api('setMyCommands', { commands: priv, scope: { type: 'all_private_chats' }, language_code });
       await api('setMyCommands', { commands: grp, scope: { type: 'all_group_chats' }, language_code });
       await api('setMyDescription', { description: t.desc, language_code });
@@ -320,7 +320,13 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
       if (m) room.group.msgId = m.message_id;
       return;
     }
-    if (isGroup && ['profile', 'shop', 'vip', 'paysupport', 'terms', 'tournament', 'quests'].includes(cmd))
+    if (isGroup && cmd === 'tournament') {
+      const fee = Math.trunc(Number(args[0])) || SHOP.TOURNEY.fees[0];
+      const size = Math.trunc(Number(args[1])) || SHOP.TOURNEY.sizes[0];
+      const info = hooks.createGroupTourney({ chatId: chat.id, title: chat.title, lang: langOf(from), creator: { id: from.id, name } }, { fee, size });
+      return tourneyReg(hooks.tourneyGroup(info.id), info);
+    }
+    if (isGroup && ['profile', 'shop', 'vip', 'paysupport', 'terms', 'quests'].includes(cmd))
       return send(chat.id, t.privateOnly, { reply_markup: { inline_keyboard: [[{ text: t.openPrivate, url: `https://t.me/${me.username}?start=${cmd === 'shop' ? 'shop' : 'x'}` }]] } });
     if (cmd === 'profile') return showProfile(chat.id, from, t);
     if (cmd === 'shop') return cmdShop(chat.id, from, t);
@@ -359,6 +365,12 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
     }
     if (u.callback_query) {
       const q = u.callback_query, t = T[langOf(q.from)], chatId = q.message ? q.message.chat.id : q.from.id;
+      const tg = String(q.data || '').match(/^t([jl]):(T\w+)$/);
+      if (tg) {
+        let r = { msg: '' };
+        try { r = await hooks.groupTourneyAction(tg[1] === 'j' ? 'join' : 'leave', tg[2], q.from, langOf(q.from)); } catch (e) { console.warn('[bot] tourneyAction', e.message); }
+        return api('answerCallbackQuery', { callback_query_id: q.id, text: r.msg || undefined, show_alert: !r.ok && !!r.msg });
+      }
       const g = String(q.data || '').match(/^g([jls]):([A-Z0-9]{5})$/);
       if (g) {
         const kind = { j: 'join', l: 'leave', s: 'start' }[g[1]];
@@ -453,6 +465,64 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
     }, 1200));
   }
 
+  // ---------- Топтағы турнир ----------
+  const TT = {
+    kk: { reg: 'ТУРНИР', players: 'Ойыншы', fee: 'Жарна', pool: 'Қор', free: 'бос орын…', regHint: m => `✋ «Қатысу» басыңыз — жарна балансыңыздан алынады.\n▶ Толған кезде турнир <b>өзі басталады</b>.\n⏱ ${m} минутта толмаса — жарна қайтарылады.`,
+      started: '🎮 <b>Турнир басталды!</b> Кестені төмендегі хабарлардан көріңіз.', join: '✋ Қатысу', leave: '🚪 Шығу',
+      q: 'ІРІКТЕУ', semi: 'ЖАРТЫЛАЙ ФИНАЛ', fin: 'ФИНАЛ', prevDone: '✅ Алдыңғы кезең аяқталды! Бот келесі кезеңді өзі бастады.', bye: 'келесі кезеңге жұпсыз өтті',
+      go: '👇 Ойыншылар, матчыңызға кіріңіз! Кірмесеңіз, жүрісті уақыт жасайды.', won: (w, l, st) => `✅ <b>${w}</b> жеңді! <b>${l}</b> турнирден шықты · ${st}`, left: n => `⏳ Осы кезеңде қалған матч: <b>${n}</b>`,
+      next: '⏭ Кезең аяқталды — келесі кезең 5 секундтан кейін басталады!',
+      champ: (n, p) => `🏆 <b>ТУРНИР ЧЕМПИОНЫ: ${n}!</b>\n${LINE}\n💰 Жүлде: <b>+${fmt(p)} ₸</b>\n\nҚұттықтаймыз! 🎉\nЖаңа турнир ашу: <code>/tournament</code>`,
+      cancel: '❌ Турнир толмады — жарна барлығына қайтарылды.\nЖаңа турнир: <code>/tournament</code>' },
+    ru: { reg: 'ТУРНИР', players: 'Игроков', fee: 'Взнос', pool: 'Банк', free: 'свободно…', regHint: m => `✋ Нажмите «Участвовать» — взнос спишется с баланса.\n▶ Когда наберутся все, турнир <b>начнётся сам</b>.\n⏱ Если за ${m} минут не набралось — взнос вернётся.`,
+      started: '🎮 <b>Турнир начался!</b> Сетка — в сообщениях ниже.', join: '✋ Участвовать', leave: '🚪 Выйти',
+      q: 'ОТБОРОЧНЫЙ ТУР', semi: 'ПОЛУФИНАЛ', fin: 'ФИНАЛ', prevDone: '✅ Предыдущий этап завершён! Бот сам начал следующий.', bye: 'проходит дальше без пары',
+      go: '👇 Игроки, заходите в свой матч! Если не зайдёте, ходы сделает таймер.', won: (w, l, st) => `✅ <b>${w}</b> победил! <b>${l}</b> выбывает · ${st}`, left: n => `⏳ Осталось матчей в этапе: <b>${n}</b>`,
+      next: '⏭ Этап завершён — следующий начнётся через 5 секунд!',
+      champ: (n, p) => `🏆 <b>ЧЕМПИОН ТУРНИРА: ${n}!</b>\n${LINE}\n💰 Приз: <b>+${fmt(p)} ₸</b>\n\nПоздравляем! 🎉\nНовый турнир: <code>/tournament</code>`,
+      cancel: '❌ Турнир не набрался — взносы всем вернули.\nНовый турнир: <code>/tournament</code>' }
+  };
+  const tl = g => TT[g.lang === 'ru' ? 'ru' : 'kk'];
+  const stage = (g, n) => n <= 2 ? { name: tl(g).fin, img: 'tfinal' } : n <= 4 ? { name: tl(g).semi, img: 'tsemi' } : { name: tl(g).q, img: 'tq' };
+  function regCaption(g, i) {
+    const x = tl(g);
+    const lines = i.players.map((n, k) => `${k + 1}. 👤 ${esc(n)}`);
+    for (let k = i.players.length; k < i.size; k++) lines.push(`${k + 1}. ▫️ <i>${x.free}</i>`);
+    return `🏟 <b>${x.reg}</b> · <code>${i.id}</code>\n${LINE}\n👥 ${x.players}: <b>${i.players.length}/${i.size}</b>\n💰 ${x.fee}: <b>${fmt(i.fee)} ₸</b> · 🏆 ${x.pool}: <b>${fmt(i.fee * i.size)} ₸</b>\n${LINE}\n${lines.join('\n')}\n${LINE}\n` +
+      (i.state === 'wait' ? x.regHint(i.waitMin) : i.state === 'cancel' ? '❌' : x.started);
+  }
+  const regKb = (g, i) => i.state === 'wait' ? { inline_keyboard: [[{ text: `${tl(g).join} · ${fmt(i.fee)} ₸`, callback_data: 'tj:' + i.id }, { text: tl(g).leave, callback_data: 'tl:' + i.id }]] } : { inline_keyboard: [] };
+  const regTimers = new Map();
+  async function tourneyReg(g, i) {
+    if (!g) return;
+    if (!g.msgId) {
+      if (g.sending) return; g.sending = true;
+      const m = await sendPhoto(g.chatId, 'treg', regCaption(g, i), { reply_markup: regKb(g, i) });
+      g.sending = false;
+      if (m) g.msgId = m.message_id;
+      return;
+    }
+    clearTimeout(regTimers.get(i.id));
+    regTimers.set(i.id, setTimeout(() => {
+      regTimers.delete(i.id);
+      api('editMessageCaption', { chat_id: g.chatId, message_id: g.msgId, caption: regCaption(g, i), parse_mode: 'HTML', reply_markup: regKb(g, i) });
+    }, 800));
+  }
+  async function tourneyRound(g, i) {
+    const x = tl(g), st = stage(g, i.n);
+    if (i.round === 0) tourneyReg(g, i);
+    const rows = i.matches.map((m, k) => m.b ? `${k + 1}. <b>${esc(m.a)}</b> 🆚 <b>${esc(m.b)}</b>` : `${k + 1}. <b>${esc(m.a)}</b> — ${x.bye}`);
+    const cap = `⚔️ <b>${st.name}</b> · <code>${i.id}</code>\n` + (i.round > 0 ? x.prevDone + '\n' : '') + `${LINE}\n${rows.join('\n')}\n${LINE}\n🏆 ${x.pool}: <b>${fmt(i.pool)} ₸</b>\n\n${x.go}`;
+    const kb = i.matches.filter(m => m.b && m.room && !m.w).slice(0, 8).map(m => [{ text: `▶ ${m.a} — ${m.b}`.slice(0, 60), url: appLink(m.room) }]);
+    await sendPhoto(g.chatId, st.img, cap, kb.length ? { reply_markup: { inline_keyboard: kb } } : undefined);
+  }
+  function tourneyMatch(g, i, w, l) {
+    const x = tl(g), left = i.matches.filter(m => m.b && !m.w).length;
+    send(g.chatId, x.won(esc(w), esc(l), stage(g, i.n).name) + (left ? '\n' + x.left(left) : i.n > 2 ? '\n' + x.next : ''));
+  }
+  function tourneyChamp(g, i) { if (i.winner) sendPhoto(g.chatId, 'win', tl(g).champ(esc(i.winner), i.pool)); }
+  function tourneyCancel(g, i) { tourneyReg(g, { ...i, state: 'cancel' }); send(g.chatId, tl(g).cancel); }
+
   // Ойын біткенде топқа жаңа хабар (хабарландыру барлығына келеді)
   function announce(room, info) {
     if (!room.group) return;
@@ -464,6 +534,6 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
     send(room.group.chatId, text, { reply_parameters: room.group.msgId ? { message_id: room.group.msgId, allow_sending_without_reply: true } : undefined });
   }
 
-  return { enabled: true, path, secret, handle, setup, createInvoiceLink, createSubLink, setSubCanceled, notify, appLink, refund, updateLobby, announce, get username() { return me.username; } };
+  return { enabled: true, path, secret, handle, setup, createInvoiceLink, createSubLink, setSubCanceled, notify, appLink, refund, updateLobby, announce, tourneyReg, tourneyRound, tourneyMatch, tourneyChamp, tourneyCancel, get username() { return me.username; } };
 };
 module.exports.T = T;
