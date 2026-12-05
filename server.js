@@ -31,6 +31,8 @@ const today = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10)
 
 // ---------- статикалық файлдар ----------
 const FILES = { '/index.html': 'text/html; charset=utf-8', '/engine.js': 'application/javascript; charset=utf-8', '/icon.jpg': 'image/jpeg' };
+// Бот суреттері
+for (const n of ['avatar', 'banner', 'desc', 'vip', 'win', 'weekly', 'bonus']) FILES['/img/' + n + '.jpg'] = 'image/jpeg';
 const server = http.createServer((req, res) => {
   let p = (req.url || '/').split('?')[0];
   if (p === '/') p = '/index.html';
@@ -50,7 +52,7 @@ const server = http.createServer((req, res) => {
   if (!FILES[p]) { res.writeHead(404); res.end('Not found'); return; }
   fs.readFile(path.join(__dirname, p), (err, data) => {
     if (err) { res.writeHead(500); res.end(); return; }
-    res.writeHead(200, { 'Content-Type': FILES[p], 'Cache-Control': p === '/icon.jpg' ? 'public, max-age=86400' : 'no-cache' });
+    res.writeHead(200, { 'Content-Type': FILES[p], 'Cache-Control': FILES[p] === 'image/jpeg' ? 'public, max-age=86400' : 'no-cache' });
     res.end(data);
   });
 });
@@ -1078,7 +1080,7 @@ async function finishTourney(t, champ) {
       connsOf(champ.id).forEach(c => send(c, { t: 'progev', events: evs, coins: pool + add }));
       sendProg(champ.id);
     }).catch(e => console.error('tourney prog', e.message));
-    bot.notify(champ.id, `🏆 <b>Турнирде жеңдіңіз!</b>\nЖүлде: <b>+${pool} ₸</b>`, '🃏 Ойынды ашу');
+    bot.notify(champ.id, `🏆 <b>Турнирде жеңдіңіз!</b>\nЖүлде: <b>+${pool} ₸</b>\n\nҚұттықтаймыз, чемпион! 🎉`, '🃏 Ойынды ашу', '', 'win');
     console.log(`[tourney] ${t.id} чемпион: ${champ.name} +${pool} ₸`);
   }
   pushTourney(t);
@@ -1140,7 +1142,7 @@ async function dailyJob() {
     if (connsOf(id).length) continue;
     const pr = P.normProg((await store.getProg(id).catch(() => null)) || {});
     if (!pr.notif.daily) continue;
-    const ok = await bot.notify(id, '🎁 <b>Бүгінгі бонусың дайын!</b>\nКіріп, тегін ₸ ал және күнделікті тапсырмаларды орында 🃏', '🎁 Бонусты алу');
+    const ok = await bot.notify(id, '🎁 <b>Бүгінгі бонусың дайын!</b>\nКіріп, тегін ₸ ал және күнделікті тапсырмаларды орында 🃏', '🎁 Бонусты алу', 'go_quest', 'bonus');
     if (ok) sent++;
     await new Promise(r => setTimeout(r, 60));
   }
@@ -1165,7 +1167,7 @@ async function weeklyJob() {
       sendProg(top[i].id);
     }).catch(() => {});
     connsOf(top[i].id).forEach(c => send(c, { t: 'progev', events: [{ kind: 'weekly', place: i + 1, reward: prize }], coins: prize }));
-    bot.notify(top[i].id, `🏆 <b>Апталық рейтинг: ${i + 1}-орын!</b>\nЖүлде: <b>+${prize} ₸</b>. Жаңа апта басталды — тағы жеңіске!`, '🃏 Ойынды ашу');
+    bot.notify(top[i].id, `🏆 <b>Апталық рейтинг: ${i + 1}-орын!</b>\nЖүлде: <b>+${prize} ₸</b>. Жаңа апта басталды — тағы жеңіске!`, '🃏 Ойынды ашу', 'go_week', 'weekly');
   }
   console.log(`[weekly] ${prev}: жүлде берілді (${top.length})`);
 }

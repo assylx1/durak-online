@@ -1370,7 +1370,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
   setInterval(() => { if (menuVisible() && wsReady && !room) send({ t: 'rooms' }, true); }, 5000);
 
   // ====================== ОНЛАЙН ======================
-  let ws = null, wsReady = false, room = null, mySeat = -1, result = null, pendingJoin = null, retry = null;
+  let ws = null, wsReady = false, room = null, mySeat = -1, result = null, pendingJoin = null, pendingGo = null, retry = null;
   const wsUrl = () => (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
   function connect() {
     if (location.protocol === 'file:') return;
@@ -1393,6 +1393,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
     if (m.t === 'me') {
       Object.assign(me, m); if (m.bets) me.bets = m.bets;
       renderMenu(); updateCoins();
+      if (pendingGo && !me.guest) { const g = pendingGo; pendingGo = null; setTimeout(() => { const f = { tour: openTour, quest: openQuests, shop: openShop, week: () => send({ t: 'weekly' }) }[g]; if (f) f(); }, 300); }
       if (!$('shopScreen').classList.contains('hidden')) renderShop();
     } else if (m.t === 'bonus') {
       if (m.coins != null) me.coins = m.coins;
@@ -2885,6 +2886,7 @@ const BOT_APP_LINK = 'https://t.me/durak_oiyn_kz_bot/play';
   { const m = startParam.match(/^ref(\d+)$/i); if (m) startRef = m[1]; }
   { const q = new URLSearchParams(location.search).get('ref'); if (q && /^\d+$/.test(q)) startRef = q; }
   if (new URLSearchParams(location.search).get('shop')) setTimeout(openShop, 600);
+  { const m = startParam.match(/^go_(tour|quest|shop|week)$/); if (m) pendingGo = m[1]; }
   { const m = startParam.match(/^([A-Za-z0-9]{5})(?:_(\d+))?$/); if (m) { pendingJoin = m[1].toUpperCase(); if (m[2]) startRef = m[2]; } }
   renderMenu();
   Voice.ui();
