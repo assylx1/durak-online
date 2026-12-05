@@ -11,6 +11,8 @@ function memoryStore() {
   const games = [];            // {id, room, bet, at, rows:[{id, delta, durak}]}
   const friends = new Set();   // "a:b"
   const payments = new Map();  // charge_id -> {...}
+  const weekly = new Map();    // week -> Map(id -> {pts, wins, games})
+  const kv = new Map();
   const pub = p => ({ tg_id: p.tg_id, name: p.name, username: p.username, photo: p.photo, coins: p.coins, games: p.games, wins: p.wins, losses: p.losses, last_daily: p.last_daily, diamonds: p.diamonds, vip_until: p.vip_until, vip_trial: p.vip_trial || 0 });
   const addFriends = ids => { for (const a of ids) for (const b of ids) if (a !== b) friends.add(a + ':' + b); };
   return {
@@ -19,7 +21,7 @@ function memoryStore() {
     async upsertPlayer(u) {
       const isNew = !players.has(u.id);
       const p = players.get(u.id) || { tg_id: u.id, coins: START_COINS, games: 0, wins: 0, losses: 0, last_daily: null, last_rescue: 0, referred_by: null, created: Date.now(), diamonds: 0, vip_until: 0, vip_trial: 0 };
-      p.name = u.name; p.username = u.username || null; p.photo = u.photo || p.photo || null;
+      p.name = u.name; p.username = u.username || null; p.photo = u.photo || p.photo || null; p.last_seen = Date.now();
       players.set(u.id, p);
       return { player: pub(p), isNew };
     },
@@ -153,6 +155,55 @@ function memoryStore() {
       if (!p) return null;
       p.coins = Math.max(0, p.coins + delta);
       return p.coins;
+    },
+    // ---------- прогресс (XP, медальдар, тапсырмалар, заттар, баптаулар) ----------
+    async getProg(id) { const p = players.get(id); return p ? JSON.parse(JSON.stringify(p.prog || {})) : null; },
+    async setProg(id, prog) { const p = players.get(id); if (p) p.prog = JSON.parse(JSON.stringify(prog)); },
+    // delta < 0 болса — жеткілікті болғанда ғана шегереді
+    async addCoins(id, delta) {
+      const p = players.get(id);
+      if (!p || (delta < 0 && p.coins < -delta)) return null;
+      p.coins += delta; return p.coins;
+    },
+    async addDiamonds(id, delta) {
+      const p = players.get(id);
+      if (!p || (delta < 0 && p.diamonds < -delta)) return null;
+      p.diamonds += delta; return p.diamonds;
+    },
+    async setVipUntil(id, ts) {
+      const p = players.get(id);
+      if (!p) return null;
+      p.vip_until = Math.max(Number(p.vip_until || 0), ts); return p.vip_until;
+    },
+    async extendVip(id, days) {
+      const p = players.get(id);
+      if (!p) return null;
+      p.vip_until = Math.max(Date.now(), Number(p.vip_until || 0)) + days * DAY_MS; return p.vip_until;
+    },
+    async weeklyAdd(week, id, pts, win) {
+      if (!weekly.has(week)) weekly.set(week, new Map());
+      const w = weekly.get(week), r = w.get(id) || { pts: 0, wins: 0, games: 0 };
+      r.pts += pts; r.wins += win ? 1 : 0; r.games++; w.set(id, r);
+    },
+    async weeklyTop(week, limit) {
+      const w = weekly.get(week) || new Map();
+      return [...w.entries()].sort((a, b) => b[1].pts - a[1].pts || b[1].wins - a[1].wins).slice(0, limit)
+        .map(([id, r]) => { const p = players.get(id) || {}; return { id, name: p.name, photo: p.photo, vip_until: p.vip_until, ...r }; });
+    },
+    async weeklyRank(week, id) {
+      const w = weekly.get(week) || new Map(), me = w.get(id);
+      if (!me) return null;
+      return { rank: 1 + [...w.values()].filter(r => r.pts > me.pts || (r.pts === me.pts && r.wins > me.wins)).length, ...me };
+    },
+    async kvGet(k) { return kv.has(k) ? JSON.parse(kv.get(k)) : null; },
+    async kvSet(k, v) { if (v == null) kv.delete(k); else kv.set(k, JSON.stringify(v)); },
+    async friendList(id) {
+      return [...friends].filter(x => x.startsWith(id + ':')).map(x => players.get(Number(x.split(':')[1]))).filter(Boolean)
+        .map(p => ({ id: p.tg_id, name: p.name, photo: p.photo, vip_until: p.vip_until }));
+    },
+    async areFriends(a, b) { return friends.has(a + ':' + b); },
+    async dailyCandidates(today, since) {
+      return [...players.values()].filter(p => p.last_daily !== today && (p.last_seen || p.created || 0) >= since).map(p => p.tg_id);
     }
   };
 }
@@ -229,15 +280,30 @@ function mysqlStore(url) {
         referred_by: 'BIGINT NULL',
         diamonds: 'INT NOT NULL DEFAULT 0',
         vip_until: 'BIGINT NOT NULL DEFAULT 0',
-        vip_trial: 'TINYINT NOT NULL DEFAULT 0'
+        vip_trial: 'TINYINT NOT NULL DEFAULT 0',
+        prog: 'MEDIUMTEXT NULL',
+        last_seen: 'BIGINT NOT NULL DEFAULT 0'
       };
       for (const [c, def] of Object.entries(add)) if (!have.has(c)) await pool.query(`ALTER TABLE players ADD COLUMN ${c} ${def}`);
+      await pool.query(`CREATE TABLE IF NOT EXISTS weekly (
+        week VARCHAR(10) NOT NULL,
+        tg_id BIGINT NOT NULL,
+        pts INT NOT NULL DEFAULT 0,
+        wins INT NOT NULL DEFAULT 0,
+        games INT NOT NULL DEFAULT 0,
+        PRIMARY KEY (week, tg_id),
+        KEY idx_week_pts (week, pts)
+      )`);
+      await pool.query(`CREATE TABLE IF NOT EXISTS kv (
+        k VARCHAR(191) NOT NULL PRIMARY KEY,
+        v MEDIUMTEXT NOT NULL
+      ) CHARACTER SET utf8mb4`);
     },
     async upsertPlayer(user) {
       const [ex] = await pool.execute('SELECT tg_id FROM players WHERE tg_id = ?', [user.id]);
       await pool.execute(
-        'INSERT INTO players (tg_id, name, username, photo) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name), username = VALUES(username), photo = COALESCE(VALUES(photo), photo)',
-        [user.id, user.name.slice(0, 128), user.username || null, user.photo ? String(user.photo).slice(0, 512) : null]);
+        'INSERT INTO players (tg_id, name, username, photo, last_seen) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name), username = VALUES(username), photo = COALESCE(VALUES(photo), photo), last_seen = VALUES(last_seen)',
+        [user.id, user.name.slice(0, 128), user.username || null, user.photo ? String(user.photo).slice(0, 512) : null, Date.now()]);
       return { player: await this.getPlayer(user.id), isNew: !ex.length };
     },
     async getPlayer(id) {
@@ -445,6 +511,69 @@ function mysqlStore(url) {
       const [r] = await pool.execute('UPDATE players SET coins = GREATEST(0, coins + ?) WHERE tg_id = ?', [delta, id]);
       if (!r.affectedRows) return null;
       return (await this.getPlayer(id)).coins;
+    },
+    // ---------- прогресс ----------
+    async getProg(id) {
+      const [rows] = await pool.execute('SELECT prog FROM players WHERE tg_id = ?', [id]);
+      if (!rows.length) return null;
+      try { return JSON.parse(rows[0].prog || '{}') || {}; } catch (e) { return {}; }
+    },
+    async setProg(id, prog) { await pool.execute('UPDATE players SET prog = ? WHERE tg_id = ?', [JSON.stringify(prog), id]); },
+    async addCoins(id, delta) {
+      const [r] = await pool.execute('UPDATE players SET coins = coins + ? WHERE tg_id = ? AND coins + ? >= 0', [delta, id, delta]);
+      if (!r.affectedRows) return null;
+      return (await this.getPlayer(id)).coins;
+    },
+    async addDiamonds(id, delta) {
+      const [r] = await pool.execute('UPDATE players SET diamonds = diamonds + ? WHERE tg_id = ? AND diamonds + ? >= 0', [delta, id, delta]);
+      if (!r.affectedRows) return null;
+      return (await this.getPlayer(id)).diamonds;
+    },
+    async setVipUntil(id, ts) {
+      const [r] = await pool.execute('UPDATE players SET vip_until = GREATEST(vip_until, ?) WHERE tg_id = ?', [ts, id]);
+      if (!r.affectedRows) return null;
+      return (await this.getPlayer(id)).vip_until;
+    },
+    async extendVip(id, days) {
+      const [r] = await pool.execute('UPDATE players SET vip_until = GREATEST(vip_until, ?) + ? WHERE tg_id = ?', [Date.now(), days * DAY_MS, id]);
+      if (!r.affectedRows) return null;
+      return (await this.getPlayer(id)).vip_until;
+    },
+    async weeklyAdd(week, id, pts, win) {
+      await pool.execute('INSERT INTO weekly (week, tg_id, pts, wins, games) VALUES (?, ?, ?, ?, 1) ON DUPLICATE KEY UPDATE pts = pts + VALUES(pts), wins = wins + VALUES(wins), games = games + 1',
+        [week, id, pts, win ? 1 : 0]);
+    },
+    async weeklyTop(week, limit) {
+      const [rows] = await pool.query(
+        `SELECT w.tg_id AS id, w.pts, w.wins, w.games, p.name, p.photo, p.vip_until FROM weekly w JOIN players p ON p.tg_id = w.tg_id
+         WHERE w.week = ? ORDER BY w.pts DESC, w.wins DESC LIMIT ${Number(limit) | 0}`, [week]);
+      return rows.map(r => ({ ...r, id: Number(r.id), vip_until: Number(r.vip_until || 0) }));
+    },
+    async weeklyRank(week, id) {
+      const [me] = await pool.execute('SELECT pts, wins, games FROM weekly WHERE week = ? AND tg_id = ?', [week, id]);
+      if (!me.length) return null;
+      const [[r]] = await pool.execute('SELECT COUNT(*) AS n FROM weekly WHERE week = ? AND (pts > ? OR (pts = ? AND wins > ?))', [week, me[0].pts, me[0].pts, me[0].wins]);
+      return { rank: Number(r.n) + 1, pts: me[0].pts, wins: me[0].wins, games: me[0].games };
+    },
+    async kvGet(k) {
+      const [rows] = await pool.execute('SELECT v FROM kv WHERE k = ?', [k]);
+      try { return rows.length ? JSON.parse(rows[0].v) : null; } catch (e) { return null; }
+    },
+    async kvSet(k, v) {
+      if (v == null) await pool.execute('DELETE FROM kv WHERE k = ?', [k]);
+      else await pool.execute('INSERT INTO kv (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', [k, JSON.stringify(v)]);
+    },
+    async friendList(id) {
+      const [rows] = await pool.execute('SELECT p.tg_id AS id, p.name, p.photo, p.vip_until FROM friends f JOIN players p ON p.tg_id = f.b WHERE f.a = ? ORDER BY p.name LIMIT 100', [id]);
+      return rows.map(r => ({ ...r, id: Number(r.id), vip_until: Number(r.vip_until || 0) }));
+    },
+    async areFriends(a, b) {
+      const [rows] = await pool.execute('SELECT 1 FROM friends WHERE a = ? AND b = ?', [a, b]);
+      return rows.length > 0;
+    },
+    async dailyCandidates(today, since) {
+      const [rows] = await pool.execute('SELECT tg_id FROM players WHERE (last_daily IS NULL OR last_daily <> ?) AND last_seen >= ? LIMIT 5000', [today, since]);
+      return rows.map(r => Number(r.tg_id));
     }
   };
 }

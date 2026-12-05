@@ -36,6 +36,9 @@ const T = {
     shop: d => `💎 <b>Алмаз дүкені</b>\n\nСізде: <b>${d} 💎</b>\n\nАлмазбен:\n👑 VIP сатып алу\n💰 Ойын ақшасына айырбастау (1 💎 = ${SHOP.EXCHANGE_RATE} ₸)\n\nТөлем Telegram Stars ⭐ арқылы:`,
     pack: p => `${p.diamonds} 💎 — ${p.stars} ⭐`,
     invTitle: p => `${p.diamonds} алмаз`, invDesc: p => `Дурак ойынына ${p.diamonds} 💎 алмаз. VIP сатып алуға немесе ойын ақшасына айырбастауға болады.`,
+    paidSub: (until) => `👑 <b>VIP жазылым белсенді!</b>\nКелесі жаңару: <b>${until}</b>\n\nЖазылымды кез келген уақытта ойындағы 💎 Дүкен бөлімінен тоқтатуға болады.`,
+    subTitle: 'VIP жазылым (ай сайын)',
+    subDesc: (d) => `${d} күн VIP: ұтыс +20%, қайтару 25%, VIP үстелдер, бонус ×3. Әр ай сайын өзі жаңарады, кез келген уақытта тоқтатуға болады.`,
     paid: (d, total) => `✅ Төлем қабылданды!\n💎 +${d} алмаз. Барлығы: <b>${total} 💎</b>\n\nОйынды ашып, VIP немесе ойын ақшасын алыңыз 👇`,
     vip: `👑 <b>VIP мүмкіндіктері</b>\n\n` +
       `🏆 Жеңгенде ұтыс <b>+${Math.round(SHOP.VIP_WIN_BONUS * 100)}%</b>\n` +
@@ -84,6 +87,9 @@ const T = {
     shop: d => `💎 <b>Магазин алмазов</b>\n\nУ вас: <b>${d} 💎</b>\n\nЗа алмазы:\n👑 VIP\n💰 Обмен на игровые деньги (1 💎 = ${SHOP.EXCHANGE_RATE} ₸)\n\nОплата Telegram Stars ⭐:`,
     pack: p => `${p.diamonds} 💎 — ${p.stars} ⭐`,
     invTitle: p => `${p.diamonds} алмазов`, invDesc: p => `${p.diamonds} 💎 алмазов для игры Дурак. Можно купить VIP или обменять на игровые деньги.`,
+    paidSub: (until) => `👑 <b>Подписка VIP активна!</b>\nСледующее продление: <b>${until}</b>\n\nОтменить подписку можно в любой момент в разделе 💎 Магазин в игре.`,
+    subTitle: 'Подписка VIP (ежемесячно)',
+    subDesc: (d) => `${d} дней VIP: выигрыш +20%, возврат 25%, VIP-столы, бонус ×3. Продлевается каждый месяц, отменить можно в любой момент.`,
     paid: (d, total) => `✅ Оплата получена!\n💎 +${d} алмазов. Всего: <b>${total} 💎</b>\n\nОткройте игру и возьмите VIP или игровые деньги 👇`,
     vip: `👑 <b>Возможности VIP</b>\n\n` +
       `🏆 Выигрыш <b>+${Math.round(SHOP.VIP_WIN_BONUS * 100)}%</b>\n` +
@@ -105,7 +111,7 @@ const langOf = u => (u && /^(ru|uk|be)/.test(u.language_code || '') ? 'ru' : 'kk
 const userName = u => [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.username || 'Ойыншы';
 
 module.exports = function createBot({ token, publicUrl, store, hooks }) {
-  if (!token) return { enabled: false, handle: async () => {}, path: null, setup: async () => {}, createInvoiceLink: async () => null };
+  if (!token) return { enabled: false, handle: async () => {}, path: null, setup: async () => {}, createInvoiceLink: async () => null, createSubLink: async () => null, setSubCanceled: async () => null, notify: async () => null, updateLobby() {}, announce() {}, refund: async () => ({ error: 'бот жоқ' }) };
   const API = 'https://api.telegram.org/bot' + token + '/';
   const secret = crypto.createHash('sha256').update('durak-webhook:' + token).digest('hex').slice(0, 40);
   const path = '/tg/' + secret.slice(0, 24);
@@ -169,6 +175,23 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
     if (!pack) return null;
     return api('createInvoiceLink', invoiceParams(T[lc === 'ru' ? 'ru' : 'kk'], uid, pack));
   }
+  // Ай сайын жаңаратын VIP жазылымы (Telegram Stars subscription)
+  async function createSubLink(uid, lc) {
+    const t = T[lc === 'ru' ? 'ru' : 'kk'];
+    return api('createInvoiceLink', {
+      title: t.subTitle, description: t.subDesc(SHOP.SUB.days), currency: 'XTR',
+      payload: `sub:${uid}:${crypto.randomBytes(4).toString('hex')}`,
+      prices: [{ label: t.subTitle, amount: SHOP.SUB.stars }], subscription_period: 2592000
+    });
+  }
+  async function setSubCanceled(uid, chargeId, canceled) {
+    return api('editUserStarSubscription', { user_id: uid, telegram_payment_charge_id: chargeId, is_canceled: !!canceled });
+  }
+  // Хабарландыру (ойыншы ботқа /start басқан болса ғана жетеді)
+  async function notify(uid, text, btnText, startParam) {
+    return send(uid, text, btnText ? { reply_markup: { inline_keyboard: [[{ text: btnText, url: appLink(startParam || '') }]] } } : undefined);
+  }
+  const parseSub = payload => { const m = String(payload || '').match(/^sub:(\d+):/); return m ? { uid: Number(m[1]) } : null; };
   function parsePayload(payload) {
     const m = String(payload || '').match(/^dia:(\w+):(\d+):/);
     if (!m) return null;
@@ -259,7 +282,11 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
       });
     }
     if (u.pre_checkout_query) {
-      const q = u.pre_checkout_query, p = parsePayload(q.invoice_payload);
+      const q = u.pre_checkout_query, p = parsePayload(q.invoice_payload), sb = parseSub(q.invoice_payload);
+      if (sb) {
+        const okSub = q.currency === 'XTR' && q.total_amount === SHOP.SUB.stars && sb.uid === q.from.id && !!(await store.getPlayer(q.from.id).catch(() => null));
+        return api('answerPreCheckoutQuery', okSub ? { pre_checkout_query_id: q.id, ok: true } : { pre_checkout_query_id: q.id, ok: false, error_message: 'Қате төлем / Ошибка оплаты. /start' });
+      }
       const ok = !!p && q.currency === 'XTR' && q.total_amount === p.pack.stars && p.uid === q.from.id && !!(await store.getPlayer(q.from.id).catch(() => null));
       return api('answerPreCheckoutQuery', ok ? { pre_checkout_query_id: q.id, ok: true } : { pre_checkout_query_id: q.id, ok: false, error_message: 'Қате төлем / Ошибка оплаты. /start' });
     }
@@ -267,6 +294,16 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
 
   async function onPaid(msg) {
     const sp = msg.successful_payment, from = msg.from, t = T[langOf(from)];
+    const sb = parseSub(sp.invoice_payload);
+    if (sb && sp.currency === 'XTR') {
+      const res = await store.addPayment({ chargeId: sp.telegram_payment_charge_id, id: from.id, stars: sp.total_amount, diamonds: 0, payload: sp.invoice_payload });
+      if (!res) return;
+      const exp = Number(sp.subscription_expiration_date || 0) * 1000 || Date.now() + SHOP.SUB.days * 86400e3;
+      console.log(`[sub] ${from.id} VIP → ${new Date(exp).toISOString()} (${sp.total_amount}⭐)`);
+      await hooks.onSub(from.id, exp, sp.telegram_payment_charge_id);
+      const d = new Date(exp + 5 * 3600e3).toISOString().slice(0, 10).split('-').reverse().join('.');
+      return send(msg.chat.id, t.paidSub(d), { reply_markup: { inline_keyboard: [[{ text: t.openApp, web_app: { url: publicUrl } }]] } });
+    }
     const p = parsePayload(sp.invoice_payload);
     if (!p || sp.currency !== 'XTR') return;
     const res = await store.addPayment({ chargeId: sp.telegram_payment_charge_id, id: from.id, stars: sp.total_amount, diamonds: p.pack.diamonds, payload: sp.invoice_payload });
@@ -312,6 +349,6 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
     send(room.group.chatId, text, { reply_parameters: room.group.msgId ? { message_id: room.group.msgId, allow_sending_without_reply: true } : undefined });
   }
 
-  return { enabled: true, path, secret, handle, setup, createInvoiceLink, refund, updateLobby, announce, get username() { return me.username; } };
+  return { enabled: true, path, secret, handle, setup, createInvoiceLink, createSubLink, setSubCanceled, notify, appLink, refund, updateLobby, announce, get username() { return me.username; } };
 };
 module.exports.T = T;

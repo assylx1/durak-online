@@ -52,7 +52,8 @@
       holdRound: !!opts.hold,               // раунд соңында кідіріс (серверде)
       closing: null,                        // кідіріс кезінде: true — алады, false — бито
       deckSize, cheatOn: !!opts.cheat,      // шулер: ережеге сай емес жүріс жасауға болады
-      badCatch: []                          // осы раундта бекер «алдады» дегендер
+      badCatch: [],                         // осы раундта бекер «алдады» дегендер
+      stats: Array.from({ length: n }, () => ({ transfers: 0, caught: 0, took: 0 }))  // медаль/тапсырма үшін
     };
     for (let s = 0; s < n; s++) draw(g, s);
     // Ең кіші козыры бар ойыншы бастайды
@@ -104,7 +105,7 @@
     const att = g.attacker, def = g.defender;
     const cards = g.table.flatMap(p => (p.d ? [p.a, p.d] : [p.a]));
     g.table = []; g.taking = false; g.passed = []; g.badCatch = [];
-    if (took) { g.hands[def].push(...cards); sortHand(g.trump, g.hands[def]); }
+    if (took) { g.hands[def].push(...cards); sortHand(g.trump, g.hands[def]); if (g.stats) g.stats[def].took++; }
     // Карта алу реті: шабуылдаушы, қалғандары сағат тілімен, қорғанушы соңында
     for (let i = 0; i < g.n; i++) { const s = (att + i) % g.n; if (s !== def) draw(g, s); }
     draw(g, def);
@@ -142,6 +143,7 @@
       hand.splice(idx, 1);
       g.table.push({ a: card, d: null, by: seat });
       g.attacker = def; g.defender = nd;
+      if (g.stats) g.stats[seat].transfers++;
       g.last = { type: 'transfer', seat };
       tableChanged(g);
       return null;
@@ -218,6 +220,7 @@
       g.taking = true;
     }
     g.last = { type: 'caught', seat: cheater, by: seat };
+    if (g.stats) g.stats[seat].caught++;
     const wasClosing = g.closing != null;
     g.closing = null;
     tableChanged(g);

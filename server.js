@@ -9,6 +9,7 @@ const Durak = require('./engine.js');
 const createStore = require('./storage.js');
 const createBot = require('./bot.js');
 const SHOP = require('./shop.js');
+const P = require('./progress.js');
 
 const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
@@ -137,6 +138,7 @@ function close(conn) {
   if (conn.closed) return;
   conn.closed = true; conns.delete(conn);
   try { conn.socket.destroy(); } catch (e) {}
+  unwatch(conn);
   const room = conn.room && rooms.get(conn.room);
   if (!room) return;
   const seat = room.seats.find(s => s.conn === conn);
@@ -183,7 +185,8 @@ function roomInfo(room) {
   return {
     code: room.code, max: room.max, bet: room.bet, host: hostOf(room), transfer: room.transfer,
     cheat: room.cheat, deck: room.deck, turn: room.turnMs / 1000, vipOnly: !!room.vipOnly, group: room.group ? room.group.title || '' : null,
-    players: room.seats.map(s => ({ id: s.user.id, name: s.user.name, photo: s.user.photo || null, online: !!s.conn, coins: s.coins, vip: isVip(s.user) }))
+    pin: !!room.pin, watchers: room.watchers ? room.watchers.size : 0, tourney: room.tourney ? { id: room.tourney.id, round: room.tourney.r } : null,
+    players: room.seats.map(s => ({ id: s.user.id, name: s.user.name, photo: s.user.photo || null, online: !!s.conn, coins: s.coins, vip: isVip(s.user), lvl: s.user.lvl || 1, frame: isVip(s.user) ? s.user.frame || '' : '' }))
   };
 }
 function lobbyInfo(room) {
@@ -208,11 +211,20 @@ function syncGroup(room) {
 function openRooms() {
   const list = [];
   for (const r of rooms.values()) {
-    if (r.game || r.seats.length >= r.max || !r.seats.some(s => s.conn)) continue;
+    if (r.tourney || r.game || r.seats.length >= r.max || !r.seats.some(s => s.conn)) continue;
     const host = r.seats.find(s => s.user.id === r.host) || r.seats[0];
-    list.push({ code: r.code, host: host.user.name, hostVip: isVip(host.user), players: r.seats.length, max: r.max, bet: r.bet, transfer: r.transfer, cheat: r.cheat, deck: r.deck, turn: r.turnMs / 1000, vipOnly: !!r.vipOnly });
+    list.push({ code: r.code, host: host.user.name, hostVip: isVip(host.user), players: r.seats.length, max: r.max, bet: r.bet, transfer: r.transfer, cheat: r.cheat, deck: r.deck, turn: r.turnMs / 1000, vipOnly: !!r.vipOnly, pin: !!r.pin });
   }
   return list.sort((a, b) => (b.vipOnly - a.vipOnly) || (b.players - a.players)).slice(0, 30);
+}
+// Жүріп жатқан ойындар (көруге болатын)
+function liveRooms() {
+  const list = [];
+  for (const r of rooms.values()) {
+    if (!r.game || r.game.over || r.pin) continue;
+    list.push({ code: r.code, names: r.seats.map(s => s.user.name), bet: r.bet, watchers: r.watchers ? r.watchers.size : 0, tourney: !!r.tourney, vip: r.seats.some(s => isVip(s.user)) });
+  }
+  return list.sort((a, b) => b.bet - a.bet).slice(0, 15);
 }
 
 function broadcast(room) {
@@ -227,6 +239,18 @@ function broadcast(room) {
       timeLeft, turnMs: room.turnMs, result: room.result || null
     });
   });
+  // Көрермендер: ешкімнің картасын көрмейді
+  if (room.watchers && room.watchers.size) {
+    const msg = { t: 'state', room: info, seat: -1, watch: true, view: room.game ? Durak.view(room.game, -1) : null, timeLeft, turnMs: room.turnMs, result: room.result || null };
+    for (const c of room.watchers) send(c, msg);
+  }
+}
+function unwatch(conn) {
+  const code = conn.watch;
+  if (!code) return;
+  conn.watch = null;
+  const room = rooms.get(code);
+  if (room && room.watchers) { room.watchers.delete(conn); broadcast(room); }
 }
 
 function schedule(room) {
@@ -245,6 +269,7 @@ function schedule(room) {
   }
   const seq = g.seq;
   room.deadline = Date.now() + room.turnMs;
+  notifyTurn(room);
   room.timer = setTimeout(() => {
     if (room.game !== g || g.over || g.seq !== seq) return;
     Durak.timeout(g);
@@ -284,6 +309,8 @@ async function finishGame(room) {
     if (s.conn) send(s.conn, p ? { t: 'me', coins: p.coins, stats: { games: p.games, wins: p.wins, losses: p.losses } } : { t: 'me', coins: s.coins });
   }
   broadcast(room);
+  progressAfterGame(room).catch(e => console.error('prog', e.message));
+  if (room.tourney) tourneyMatchDone(room);
   if (room.group) bot.announce(room, lobbyInfo(room));
   // Ақшасы таусылғандарға көмек
   for (const s of room.seats) {
@@ -335,12 +362,18 @@ async function onMessage(conn, msg) {
         coins = p.coins; stats = { games: p.games, wins: p.wins, losses: p.losses };
         daily = p.last_daily !== today();
         diamonds = p.diamonds; vipTrial = Number(p.vip_trial || 0);
+        const pr = await loadProg(user.id);
+        user.lvl = P.levelOf(pr.xp).level; user.frame = pr.eq.frame || '';
       } catch (e) { console.error('db', e.message); }
     }
     send(conn, { t: 'me', id: user.id, name: user.name, photo: user.photo || null, guest: user.guest, coins, stats, bets: BETS, turns: TURNS, daily, admin: isAdmin(user),
       dailyAmount: createStore.DAILY_BONUS * (isVip(user) ? SHOP.VIP_DAILY_MULT : 1), refBonus: createStore.REF_BONUS,
-      diamonds, vipUntil: user.vipUntil || 0, vipTrial, shop: { packs: SHOP.PACKS, vip: SHOP.VIP_PLANS, rate: SHOP.EXCHANGE_RATE, trialDays: SHOP.VIP_TRIAL_DAYS, dailyDia: SHOP.DAILY_DIAMONDS, refDia: SHOP.REF_DIAMONDS, dailyMult: SHOP.VIP_DAILY_MULT, rescueMult: SHOP.VIP_RESCUE_MULT, winBonus: SHOP.VIP_WIN_BONUS, lossBack: SHOP.VIP_LOSS_BACK, betFrom: SHOP.VIP_BET_FROM }, bot: bot.username || null });
+      diamonds, vipUntil: user.vipUntil || 0, vipTrial, shop: { packs: SHOP.PACKS, vip: SHOP.VIP_PLANS, rate: SHOP.EXCHANGE_RATE, trialDays: SHOP.VIP_TRIAL_DAYS, dailyDia: SHOP.DAILY_DIAMONDS, refDia: SHOP.REF_DIAMONDS, dailyMult: SHOP.VIP_DAILY_MULT, rescueMult: SHOP.VIP_RESCUE_MULT, winBonus: SHOP.VIP_WIN_BONUS, lossBack: SHOP.VIP_LOSS_BACK, betFrom: SHOP.VIP_BET_FROM,
+        sub: SHOP.SUB, items: SHOP.ITEMS, vipBacks: SHOP.VIP_BACKS, vipFelts: SHOP.VIP_FELTS, vipFrames: SHOP.VIP_FRAMES, giftMin: SHOP.GIFT_MIN, giftMax: SHOP.GIFT_MAX, weeklyPrizes: SHOP.WEEKLY_PRIZES, tourney: SHOP.TOURNEY }, bot: bot.username || null });
     bonuses.forEach(b => send(conn, { t: 'bonus', ...b }));
+    if (!user.guest) sendProg(user.id);
+    const myT = tourneyOf(user.id);
+    if (myT) send(conn, { t: 'tourney', data: tourneyView(myT, user.id) });
     return;
   }
   if (!conn.user) { send(conn, { t: 'error', msg: 'Алдымен кіріңіз' }); return; }
@@ -360,7 +393,7 @@ async function onMessage(conn, msg) {
     catch (e) { send(conn, { t: 'top', scope: msg.scope, list: [] }); }
     return;
   }
-  if (msg.t === 'rooms') { send(conn, { t: 'rooms', list: openRooms() }); return; }
+  if (msg.t === 'rooms') { send(conn, { t: 'rooms', list: openRooms(), live: liveRooms() }); return; }
   if (msg.t === 'daily') {
     if (user.guest) return;
     const amt = createStore.DAILY_BONUS * (isVip(user) ? SHOP.VIP_DAILY_MULT : 1);
@@ -452,6 +485,166 @@ async function onMessage(conn, msg) {
     return;
   }
 
+  // ---------- прогресс, заттар, баптаулар ----------
+  if (msg.t === 'prog') { if (!user.guest) { await withLock(user.id, () => loadProg(user.id)); sendProg(user.id); } return; }
+  if (msg.t === 'buy_item') {
+    if (user.guest) return;
+    const it = SHOP.ITEMS.find(x => x.id === msg.item);
+    if (!it) return;
+    await withLock(user.id, async () => {
+      const p = await loadProg(user.id);
+      if (p.items.includes(it.id)) { send(conn, { t: 'error', msg: 'Бұл зат сізде бар' }); return; }
+      const d = await store.addDiamonds(user.id, -it.price);
+      if (d == null) { send(conn, { t: 'error', msg: 'Алмаз жетпейді' }); return; }
+      p.items.push(it.id);
+      await saveProg(user.id, p);
+      pushMe(user.id, { diamonds: d });
+      connsOf(user.id).forEach(c => send(c, { t: 'bought', item: it.id }));
+      sendProg(user.id);
+    });
+    return;
+  }
+  if (msg.t === 'equip') {
+    if (user.guest) return;
+    const slot = ['back', 'felt', 'frame'].includes(msg.slot) ? msg.slot : null;
+    if (!slot) return;
+    const item = String(msg.item || '');
+    await withLock(user.id, async () => {
+      const p = await loadProg(user.id);
+      const shopIt = SHOP.ITEMS.find(x => x.id === item);
+      if (shopIt && !p.items.includes(item)) { send(conn, { t: 'error', msg: 'Алдымен сатып алыңыз' }); return; }
+      if (slot === 'frame' && item && !SHOP.VIP_FRAMES.includes(item)) return;
+      if (slot === 'frame' && item && !isVip(user)) { send(conn, { t: 'error', msg: 'Бұл тек VIP үшін 👑' }); return; }
+      p.eq[slot] = item;
+      await saveProg(user.id, p);
+      if (slot === 'frame') refreshUser(user.id, { frame: item });
+      sendProg(user.id);
+    });
+    return;
+  }
+  if (msg.t === 'notif') {
+    if (user.guest || !['turn', 'invite', 'daily'].includes(msg.key)) return;
+    await withLock(user.id, async () => { const p = await loadProg(user.id); p.notif[msg.key] = !!msg.on; await saveProg(user.id, p); sendProg(user.id); });
+    return;
+  }
+  if (msg.t === 'friends') {
+    if (user.guest) { send(conn, { t: 'friends', list: [] }); return; }
+    const list = await store.friendList(user.id);
+    const online = new Set([...conns].filter(c => c.user).map(c => c.user.id));
+    send(conn, { t: 'friends', list: list.map(f => ({ ...f, online: online.has(f.id) })) });
+    return;
+  }
+  if (msg.t === 'weekly') {
+    const week = P.weekKey();
+    const list = await store.weeklyTop(week, 10);
+    const mine = user.guest ? null : await store.weeklyRank(week, user.id);
+    send(conn, { t: 'weekly', list, mine, endsAt: P.weekEndsAt(), prizes: SHOP.WEEKLY_PRIZES });
+    return;
+  }
+  // ---------- сыйлық ----------
+  if (msg.t === 'gift') {
+    if (user.guest) return;
+    const to = Number(msg.to);
+    if (!to || to === user.id || !(await store.areFriends(user.id, to))) { send(conn, { t: 'error', msg: 'Тек досыңызға сыйлай аласыз' }); return; }
+    const target = await store.getPlayer(to);
+    if (!target) return;
+    let label = '';
+    if (msg.kind === 'coins') {
+      const amt = Math.trunc(Number(msg.amount));
+      if (!(amt >= SHOP.GIFT_MIN && amt <= SHOP.GIFT_MAX)) { send(conn, { t: 'error', msg: `Сома ${SHOP.GIFT_MIN}–${SHOP.GIFT_MAX} ₸ болуы керек` }); return; }
+      if (inGame(user.id)) { send(conn, { t: 'error', msg: 'Ойын кезінде ақша сыйлауға болмайды' }); return; }
+      const ok = await withLock(user.id, async () => {
+        const p = await loadProg(user.id);
+        if (p.giftDay !== today()) { p.giftDay = today(); p.giftSum = 0; }
+        if ((p.giftSum || 0) + amt > SHOP.GIFT_DAY_LIMIT) { send(conn, { t: 'error', msg: `Күніне ${SHOP.GIFT_DAY_LIMIT} ₸-ден артық сыйлауға болмайды` }); return false; }
+        const c = await store.addCoins(user.id, -amt);
+        if (c == null) { send(conn, { t: 'error', msg: 'Ақша жетпейді' }); return false; }
+        pushMe(user.id, { coins: c });
+        p.giftSum = (p.giftSum || 0) + amt;
+        await saveProg(user.id, p);
+        return true;
+      });
+      if (!ok) return;
+      await giveCoins(to, amt);
+      label = `${amt} ₸`;
+    } else if (msg.kind === 'item') {
+      const it = SHOP.ITEMS.find(x => x.id === msg.item);
+      if (!it) return;
+      const tp = await withLock(to, () => loadProg(to));
+      if (tp.items.includes(it.id)) { send(conn, { t: 'error', msg: 'Досыңызда бұл зат бар' }); return; }
+      const d = await store.addDiamonds(user.id, -it.price);
+      if (d == null) { send(conn, { t: 'error', msg: 'Алмаз жетпейді' }); return; }
+      pushMe(user.id, { diamonds: d });
+      await withLock(to, async () => { const q = await loadProg(to); if (!q.items.includes(it.id)) q.items.push(it.id); await saveProg(to, q); sendProg(to); });
+      label = 'item:' + it.id;
+    } else if (msg.kind === 'vip') {
+      const plan = SHOP.VIP_PLANS.find(x => x.id === msg.plan);
+      if (!plan) return;
+      const d = await store.addDiamonds(user.id, -plan.cost);
+      if (d == null) { send(conn, { t: 'error', msg: 'Алмаз жетпейді' }); return; }
+      pushMe(user.id, { diamonds: d });
+      const until = await store.extendVip(to, plan.days);
+      setVip(to, until);
+      pushMe(to, { vipUntil: until, dailyAmount: createStore.DAILY_BONUS * SHOP.VIP_DAILY_MULT });
+      label = 'vip:' + plan.days;
+    } else return;
+    // Сыйлаушыға медаль
+    await withLock(user.id, async () => {
+      const p = await loadProg(user.id);
+      p.c.gifts = (p.c.gifts || 0) + 1;
+      const evs = []; const add = P.checkAch(p, evs);
+      await saveProg(user.id, p);
+      if (add) await giveCoins(user.id, add);
+      if (evs.length) connsOf(user.id).forEach(c => send(c, { t: 'progev', events: evs, coins: add }));
+      sendProg(user.id);
+    });
+    send(conn, { t: 'gift_ok', to, name: target.name, label });
+    connsOf(to).forEach(c => send(c, { t: 'gift_in', from: user.name, label }));
+    if (!connsOf(to).length) bot.notify(to, `🎁 <b>${escHtml(user.name)}</b> сізге сыйлық жіберді: <b>${escHtml(giftText(label))}</b>`, '🃏 Ойынды ашу');
+    console.log(`[gift] ${user.id} → ${to}: ${label}`);
+    return;
+  }
+  // ---------- VIP жазылым (ай сайын, Stars) ----------
+  if (msg.t === 'sub_buy') {
+    if (user.guest) return;
+    if (!bot.enabled) { send(conn, { t: 'error', msg: 'Төлем әзірге қосылмаған' }); return; }
+    const link = await bot.createSubLink(user.id, msg.lang);
+    if (!link) { send(conn, { t: 'error', msg: 'Төлем сілтемесін жасау мүмкін болмады' }); return; }
+    send(conn, { t: 'invoice', link, sub: true });
+    return;
+  }
+  if (msg.t === 'sub_cancel' || msg.t === 'sub_resume') {
+    if (user.guest) return;
+    const cancel = msg.t === 'sub_cancel';
+    await withLock(user.id, async () => {
+      const p = await loadProg(user.id);
+      if (!p.sub || !p.sub.charge) { send(conn, { t: 'error', msg: 'Белсенді жазылым жоқ' }); return; }
+      const ok = await bot.setSubCanceled(user.id, p.sub.charge, cancel);
+      if (!ok) { send(conn, { t: 'error', msg: 'Telegram сұранысты қабылдамады' }); return; }
+      p.sub.canceled = cancel;
+      await saveProg(user.id, p);
+      sendProg(user.id);
+    });
+    return;
+  }
+  // ---------- турнир ----------
+  if (msg.t && msg.t.startsWith('tourney')) { await onTourneyMessage(conn, user, msg); return; }
+  // ---------- көрермен ----------
+  if (msg.t === 'watch') {
+    const room = rooms.get(String(msg.code || '').toUpperCase().trim());
+    if (!room || !room.game || room.game.over) { send(conn, { t: 'error', msg: 'Бұл ойын аяқталған' }); return; }
+    if (room.pin) { send(conn, { t: 'error', msg: 'Құпия үстелді көруге болмайды' }); return; }
+    if (room.seats.some(x => x.user.id === user.id)) { send(conn, { t: 'error', msg: 'Сіз бұл ойында отырсыз' }); return; }
+    leaveRoom(conn);
+    unwatch(conn);
+    (room.watchers = room.watchers || new Set()).add(conn);
+    conn.watch = room.code;
+    send(conn, { t: 'watching', code: room.code, chat: room.chat || [] });
+    broadcast(room);
+    return;
+  }
+  if (msg.t === 'unwatch') { unwatch(conn); send(conn, { t: 'left' }); return; }
+
   if (msg.t === 'create') {
     const deck = Durak.DECKS[msg.deck | 0] ? (msg.deck | 0) : 36;
     const max = Math.max(2, Math.min(Durak.maxPlayersFor(deck), msg.max | 0));
@@ -461,14 +654,16 @@ async function onMessage(conn, msg) {
     const cheat = !!msg.cheat;
     const turnMs = (TURNS.includes(msg.turn | 0) ? (msg.turn | 0) : 30) * 1000;
     if (bet > 0 && user.guest) { send(conn, { t: 'error', msg: 'Ойнау үшін ботты Telegram ішінен ашыңыз' }); return; }
+    if (tourneyOf(user.id)) { send(conn, { t: 'error', msg: 'Сіз турнирге тіркелгенсіз — алдымен турнирді аяқтаңыз немесе тіркеуден шығыңыз' }); return; }
     // VIP үстел: өзі таңдаса немесе ставка жоғары болса — тек VIP ойыншылар кіреді
     const vipOnly = !!msg.vipOnly || bet >= SHOP.VIP_BET_FROM;
     if (vipOnly && !isVip(user)) { send(conn, { t: 'error', msg: bet >= SHOP.VIP_BET_FROM ? `${SHOP.VIP_BET_FROM} ₸ және одан жоғары ставка — тек VIP үшін 👑` : 'VIP үстелді тек VIP аша алады 👑' }); return; }
     const coins = await balanceOf(user);
     if (bet > 0 && (coins == null || coins < bet * (max - 1))) { send(conn, { t: 'error', msg: `Балансыңыз жетпейді: кемінде ${bet * (max - 1)} ₸ керек` }); return; }
-    leaveRoom(conn);
+    const pin = /^\d{4}$/.test(String(msg.pin || '')) ? String(msg.pin) : null;
+    leaveRoom(conn); unwatch(conn);
     const code = newCode();
-    const room = { code, max, bet, transfer, cheat, deck, turnMs, vipOnly, host: user.id, seats: [], game: null, result: null, touched: Date.now() };
+    const room = { code, max, bet, transfer, cheat, deck, turnMs, vipOnly, pin, host: user.id, seats: [], game: null, result: null, touched: Date.now() };
     rooms.set(code, room);
     room.seats.push({ user, conn, coins });
     conn.room = code;
@@ -491,12 +686,15 @@ async function onMessage(conn, msg) {
     }
     if (room.game && !room.game.over) { send(conn, { t: 'error', msg: 'Ойын басталып кетті' }); return; }
     if (room.seats.length >= room.max) { send(conn, { t: 'error', msg: 'Бөлме толы' }); return; }
+    if (room.tourney) { send(conn, { t: 'error', msg: 'Бұл турнир ойыны' }); return; }
+    if (tourneyOf(user.id)) { send(conn, { t: 'error', msg: 'Сіз турнирге тіркелгенсіз — алдымен турнирді аяқтаңыз немесе тіркеуден шығыңыз' }); return; }
+    if (room.pin && String(msg.pin || '') !== room.pin) { send(conn, { t: 'error', msg: msg.pin ? 'Құпия код қате' : 'Бұл үстелдің құпия коды бар', code: 'pin', room: room.code }); return; }
     if (room.vipOnly && !isVip(user)) { send(conn, { t: 'error', msg: 'Бұл үстел тек VIP үшін 👑' }); return; }
     if (room.kicked && room.kicked.has(user.id)) { send(conn, { t: 'error', msg: 'Сізді бұл үстелден шығарып жіберген' }); return; }
     if (room.bet > 0 && user.guest) { send(conn, { t: 'error', msg: 'Ойнау үшін ботты Telegram ішінен ашыңыз' }); return; }
     const coins = await balanceOf(user);
     if (room.bet > 0 && (coins == null || coins < needCoins(room))) { send(conn, { t: 'error', msg: `Балансыңыз жетпейді: кемінде ${needCoins(room)} ₸ керек` }); return; }
-    leaveRoom(conn, room.code);
+    leaveRoom(conn, room.code); unwatch(conn);
     room.seats.push({ user, conn, coins });
     conn.room = room.code;
     send(conn, { t: 'joined', code: room.code, chat: room.chat || [] });
@@ -515,7 +713,7 @@ async function onMessage(conn, msg) {
 
   // VIP үстел иесі ойын басталғанға дейін ойыншыны шығара алады
   if (msg.t === 'kick') {
-    if (hostOf(room) !== user.id) return;
+    if (hostOf(room) !== user.id || room.tourney) return;
     if (!isVip(user)) { send(conn, { t: 'error', msg: 'Ойыншыны шығару — тек VIP үшін 👑' }); return; }
     if (room.game && !room.game.over) { send(conn, { t: 'error', msg: 'Ойын кезінде шығаруға болмайды' }); return; }
     const target = room.seats[msg.seat | 0];
@@ -524,6 +722,22 @@ async function onMessage(conn, msg) {
     (room.kicked = room.kicked || new Set()).add(target.user.id);
     if (target.conn) { target.conn.room = null; send(target.conn, { t: 'left' }); send(target.conn, { t: 'error', msg: 'Үстел иесі сізді шығарып жіберді' }); }
     broadcast(room);
+    return;
+  }
+
+  // Досты бот арқылы шақыру
+  if (msg.t === 'invite_friend') {
+    const to = Number(msg.to), now = Date.now();
+    if (user.guest || !to || now - (conn.lastInvite || 0) < 5000) return;
+    if (!(await store.areFriends(user.id, to))) return;
+    room.invited = room.invited || new Set();
+    if (room.invited.has(to)) { send(conn, { t: 'error', msg: 'Бұл досқа шақыру жіберілген' }); return; }
+    conn.lastInvite = now; room.invited.add(to);
+    const online = connsOf(to);
+    if (online.length) online.forEach(c => send(c, { t: 'invite_in', from: user.name, code: room.code, bet: room.bet }));
+    const tp = await loadProg(to).catch(() => null);
+    if (!online.length && tp && tp.notif.invite) bot.notify(to, `🃏 <b>${escHtml(user.name)}</b> сізді Дурак ойнауға шақырады!\nСтавка: <b>${room.bet} ₸</b> · Бөлме: <code>${room.code}</code>`, '▶ Ойынға кіру', room.code);
+    send(conn, { t: 'invite_ok', to });
     return;
   }
 
@@ -557,15 +771,17 @@ async function onMessage(conn, msg) {
 
   if (msg.t === 'emote') {
     const i = msg.i | 0, now = Date.now();
-    if (i < 0 || i >= EMOTES + VIP_EMOTES || now - (conn.lastEmote || 0) < 1200) return;
-    if (i >= EMOTES && !isVip(user)) { send(conn, { t: 'error', msg: 'Бұл смайлик тек VIP үшін 👑' }); return; }
+    const pack = SHOP.ITEMS.find(x => x.type === 'emo' && i >= x.from && i < x.from + x.count);
+    if (i < 0 || (i >= EMOTES + VIP_EMOTES && !pack) || now - (conn.lastEmote || 0) < 1200) return;
+    if (i >= EMOTES && i < EMOTES + VIP_EMOTES && !isVip(user)) { send(conn, { t: 'error', msg: 'Бұл смайлик тек VIP үшін 👑' }); return; }
+    if (pack && !(user.guest ? false : (await loadProg(user.id)).items.includes(pack.id))) { send(conn, { t: 'error', msg: 'Бұл смайлик пакеті сатып алынбаған' }); return; }
     conn.lastEmote = now;
     room.seats.forEach(s => s.conn && send(s.conn, { t: 'emote', seat: seatIdx, i }));
     return;
   }
 
   if (msg.t === 'start') {
-    if (hostOf(room) !== user.id || (room.game && !room.game.over)) return;
+    if (room.tourney || hostOf(room) !== user.id || (room.game && !room.game.over)) return;
     // Желіде жоқтарды шығарып, қайта бастау
     room.seats = room.seats.filter(s => s.conn);
     if (room.seats.length < 2) { send(conn, { t: 'error', msg: 'Кемінде 2 ойыншы керек' }); return; }
@@ -615,6 +831,73 @@ setInterval(() => {
   }
 }, 60e3);
 
+// ---------- прогресс: XP, медальдар, тапсырмалар, заттар ----------
+const progCache = new Map();
+const locks = new Map();
+// Бір ойыншының прогресін кезекпен өзгерту (бір уақытта екі жазу болмас үшін)
+function withLock(id, fn) {
+  const prev = locks.get(id) || Promise.resolve();
+  const next = prev.then(fn, fn);
+  locks.set(id, next.then(() => {}, () => {}));
+  return next;
+}
+async function loadProg(id) {
+  if (progCache.has(id)) return progCache.get(id);
+  const p = P.normProg((await store.getProg(id)) || {});
+  progCache.set(id, p);
+  return p;
+}
+async function saveProg(id, p) { progCache.set(id, p); await store.setProg(id, p); }
+function connsOf(id) { const r = []; for (const c of conns) if (c.user && c.user.id === id) r.push(c); return r; }
+function sendProg(id) {
+  const p = progCache.get(id);
+  if (!p) return;
+  const view = P.progView(p, id, today());
+  connsOf(id).forEach(c => send(c, { t: 'prog', prog: view }));
+}
+// Ойыншының деңгейі/жиегі өзгерсе — бөлмедегілерге көрсету
+function refreshUser(id, patch) {
+  connsOf(id).forEach(c => Object.assign(c.user, patch));
+  for (const r of rooms.values()) { const s = r.seats.find(x => x.user.id === id); if (s) { Object.assign(s.user, patch); broadcast(r); } }
+}
+async function giveCoins(id, amount) {
+  if (!amount) return null;
+  const c = await store.addCoins(id, amount);
+  if (c != null) {
+    pushMe(id, { coins: c });
+    for (const r of rooms.values()) { const s = r.seats.find(x => x.user.id === id); if (s) s.coins = c; }
+  }
+  return c;
+}
+// Ойын біткенде әр ойыншыға XP, тапсырма, медаль, апталық ұпай
+async function progressAfterGame(room) {
+  const g = room.game, durak = g.over.durak;
+  const real = room.seats.filter(s => !s.user.guest);
+  if (real.length < 2) return;
+  const week = P.weekKey(), day = today();
+  const W = SHOP.WEEKLY_PTS;
+  await Promise.all(room.seats.map((s, i) => {
+    if (s.user.guest) return null;
+    const id = s.user.id;
+    const ev = { id, win: durak >= 0 && i !== durak, durak: i === durak, bet: room.bet, n: room.seats.length, cheat: room.cheat,
+      transfers: g.stats ? g.stats[i].transfers : 0, caught: g.stats ? g.stats[i].caught : 0, tourney: !!room.tourney };
+    return withLock(id, async () => {
+      const p = await loadProg(id);
+      const r = P.applyGame(p, ev, day);
+      await saveProg(id, p);
+      if (r.coins) await giveCoins(id, r.coins);
+      const lvl = P.levelOf(p.xp).level;
+      if (lvl !== s.user.lvl) refreshUser(id, { lvl });
+      if (r.events.length) connsOf(id).forEach(c => send(c, { t: 'progev', events: r.events, coins: r.coins }));
+      sendProg(id);
+      if (room.bet > 0 || room.tourney) {
+        const pts = W.play + (ev.win ? W.win : 0) + (ev.win && room.bet >= 500 ? W.bigBet : 0);
+        await store.weeklyAdd(week, id, pts, ev.win);
+      }
+    }).catch(e => console.error('prog', e.message));
+  }));
+}
+
 // Пайдаланушының барлық қосылымдарына 'me' жаңартуын жіберу
 function sysChat(room, text, name) {
   const m = { t: 'chat', sys: true, seat: -1, id: 0, name: '', text, arg: name || '', at: Date.now(), vip: true };
@@ -638,10 +921,276 @@ function createGroupRoom(group, opts) {
   console.log(`[group] ${group.title} (${group.chatId}): бөлме ${code}`);
   return room;
 }
+const escHtml = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const giftText = label => label.startsWith('item:') ? '🎨 безендіру' : label.startsWith('vip:') ? `👑 VIP ${label.slice(4)} күн` : label;
+
+// ======================= ТУРНИР =======================
+// Олимпиадалық жүйе: 1×1 матчтар, жеңген келесі кезеңге өтеді, чемпион бүкіл қорды алады
+const tourneys = new Map();
+let tSeq = 1;
+function tourneyOf(uid) { for (const t of tourneys.values()) if (t.state !== 'done' && t.players.some(p => p.id === uid)) return t; return null; }
+function tourneyView(t, uid) {
+  return {
+    id: t.id, size: t.size, fee: t.fee, pool: t.fee * t.players.length, state: t.state, round: t.round, creator: t.creatorName,
+    players: t.players.map(p => ({ id: p.id, name: p.name, photo: p.photo || null, out: !!p.out })),
+    rounds: t.rounds.map(r => r.map(m => ({ a: m.a ? m.a.name : null, b: m.b ? m.b.name : null, aId: m.a ? m.a.id : null, bId: m.b ? m.b.id : null, w: m.w || null, room: m.room || null }))),
+    winner: t.winner ? t.winner.name : null, me: t.players.some(p => p.id === uid),
+    waitEnds: t.created + SHOP.TOURNEY.waitMin * 60e3
+  };
+}
+function tourneyList(uid) {
+  return [...tourneys.values()].filter(t => t.state === 'wait' || t.players.some(p => p.id === uid)).map(t => tourneyView(t, uid));
+}
+function pushTourney(t) {
+  const ids = new Set(t.players.map(p => p.id));
+  for (const c of conns) if (c.user && (ids.has(c.user.id) || c.tview)) send(c, { t: 'tourney', data: tourneyView(t, c.user.id) });
+}
+async function persistTourneys() {
+  const list = [...tourneys.values()].filter(t => t.state !== 'done').map(t => ({ id: t.id, fee: t.fee, players: t.players.map(p => p.id) }));
+  await store.kvSet('tourneys', list).catch(e => console.error('tourney save', e.message));
+}
+async function onTourneyMessage(conn, user, msg) {
+  if (msg.t === 'tourneys') { conn.tview = true; send(conn, { t: 'tourneys', list: tourneyList(user.id) }); return; }
+  if (msg.t === 'tourney_close') { conn.tview = false; return; }
+  if (msg.t === 'tourney_get') {
+    const t = tourneys.get(String(msg.id || '')) || tourneyOf(user.id);
+    send(conn, { t: 'tourney', data: t ? tourneyView(t, user.id) : null });
+    return;
+  }
+  if (user.guest) { send(conn, { t: 'error', msg: 'Ойнау үшін ботты Telegram ішінен ашыңыз' }); return; }
+  if (msg.t === 'tourney_create' || msg.t === 'tourney_join') {
+    if (tourneyOf(user.id)) { send(conn, { t: 'error', msg: 'Сіз басқа турнирге тіркелгенсіз' }); return; }
+    if (inGame(user.id)) { send(conn, { t: 'error', msg: 'Алдымен ойынды аяқтаңыз' }); return; }
+    let t;
+    if (msg.t === 'tourney_create') {
+      const size = SHOP.TOURNEY.sizes.includes(msg.size | 0) ? msg.size | 0 : SHOP.TOURNEY.sizes[0];
+      const fee = SHOP.TOURNEY.fees.includes(msg.fee | 0) ? msg.fee | 0 : SHOP.TOURNEY.fees[0];
+      t = { id: 'T' + (tSeq++) + crypto.randomBytes(2).toString('hex').toUpperCase(), size, fee, players: [], state: 'wait', round: 0, rounds: [], created: Date.now(), creatorName: user.name };
+    } else {
+      t = tourneys.get(String(msg.id || ''));
+      if (!t || t.state !== 'wait') { send(conn, { t: 'error', msg: 'Турнир табылмады немесе басталып кетті' }); return; }
+      if (t.players.length >= t.size) { send(conn, { t: 'error', msg: 'Турнир толы' }); return; }
+    }
+    const c = await store.addCoins(user.id, -t.fee);
+    if (c == null) { send(conn, { t: 'error', msg: `Балансыңыз жетпейді: ${t.fee} ₸ керек` }); return; }
+    pushMe(user.id, { coins: c });
+    if (msg.t === 'tourney_create') tourneys.set(t.id, t);
+    if (t.state !== 'wait' || t.players.length >= t.size || tourneyOf(user.id)) { await giveCoins(user.id, t.fee); send(conn, { t: 'error', msg: 'Үлгермей қалдыңыз — турнир толды' }); return; }
+    t.players.push({ id: user.id, name: user.name, photo: user.photo || null });
+    console.log(`[tourney] ${t.id}: ${user.name} (${t.players.length}/${t.size})`);
+    await persistTourneys();
+    if (t.players.length === t.size) startTourney(t); else pushTourney(t);
+    send(conn, { t: 'tourneys', list: tourneyList(user.id) });
+    return;
+  }
+  if (msg.t === 'tourney_leave') {
+    const t = tourneyOf(user.id);
+    if (!t) return;
+    if (t.state !== 'wait') { send(conn, { t: 'error', msg: 'Турнир басталғаннан кейін шығуға болмайды' }); return; }
+    t.players = t.players.filter(p => p.id !== user.id);
+    await giveCoins(user.id, t.fee);
+    if (!t.players.length) tourneys.delete(t.id);
+    await persistTourneys();
+    pushTourney(t);
+    send(conn, { t: 'tourneys', list: tourneyList(user.id) });
+    return;
+  }
+  if (msg.t === 'tourney_play') {
+    const t = tourneyOf(user.id);
+    const m = t && t.rounds[t.round] && t.rounds[t.round].find(x => !x.w && x.room && ((x.a && x.a.id === user.id) || (x.b && x.b.id === user.id)));
+    if (m && rooms.has(m.room)) await onMessage(conn, { t: 'join', code: m.room });
+    else send(conn, { t: 'tourney', data: t ? tourneyView(t, user.id) : null });
+  }
+}
+function shuffled(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function startTourney(t) {
+  t.state = 'run'; t.round = 0;
+  const pl = shuffled(t.players);
+  const pairs = [];
+  for (let i = 0; i < pl.length; i += 2) pairs.push({ a: pl[i], b: pl[i + 1] || null });
+  t.rounds = [pairs];
+  console.log(`[tourney] ${t.id} басталды: ${t.size} ойыншы, қор ${t.fee * t.size} ₸`);
+  startRound(t);
+}
+function startRound(t) {
+  t.rounds[t.round].forEach((m, mi) => {
+    if (!m.b) { m.w = m.a.id; return; }   // жұбы жоқ — келесі кезеңге өтеді
+    createMatchRoom(t, m, mi);
+  });
+  pushTourney(t);
+  if (t.rounds[t.round].every(m => m.w)) advanceTourney(t);
+}
+function createMatchRoom(t, m, mi) {
+  const code = newCode();
+  const room = { code, max: 2, bet: 0, transfer: true, cheat: false, deck: 36, turnMs: 30000, host: m.a.id, seats: [], game: null, result: null, touched: Date.now(), tourney: { id: t.id, r: t.round, m: mi } };
+  rooms.set(code, room);
+  m.room = code;
+  for (const pl of [m.a, m.b]) {
+    const c = connsOf(pl.id).find(x => !x.closed) || null;
+    const user = c ? c.user : { id: pl.id, name: pl.name, photo: pl.photo, lvl: 1 };
+    if (c) { leaveRoom(c); unwatch(c); c.room = code; }
+    room.seats.push({ user, conn: c, coins: null });
+    if (c) send(c, { t: 'joined', code, chat: [] });
+    else loadProg(pl.id).then(pr => { if (pr.notif.turn) bot.notify(pl.id, `🏆 <b>Турнир матчың басталды!</b>\nҚарсылас: <b>${escHtml((pl === m.a ? m.b : m.a).name)}</b>`, '▶ Ойынға кіру', code); }).catch(() => {});
+  }
+  startGame(room);
+}
+function tourneyMatchDone(room) {
+  const t = tourneys.get(room.tourney.id);
+  if (!t || t.state !== 'run') return;
+  const m = t.rounds[room.tourney.r] && t.rounds[room.tourney.r][room.tourney.m];
+  if (!m || m.w) return;
+  const durak = room.game.over.durak;
+  if (durak < 0) {   // тең — қайта ойнайды
+    sysChat(room, '🤝 Тең түсті — матч қайта басталады', '');
+    setTimeout(() => { if (rooms.get(room.code) === room) startGame(room); }, 4000);
+    return;
+  }
+  const winSeat = room.seats[1 - durak], loseSeat = room.seats[durak];
+  m.w = winSeat.user.id;
+  const loser = t.players.find(p => p.id === loseSeat.user.id);
+  if (loser) loser.out = true;
+  pushTourney(t);
+  if (t.rounds[t.round].every(x => x.w)) setTimeout(() => advanceTourney(t), 5000);
+}
+function advanceTourney(t) {
+  if (t.state !== 'run') return;
+  const winners = t.rounds[t.round].map(m => t.players.find(p => p.id === m.w)).filter(Boolean);
+  if (winners.length <= 1) return finishTourney(t, winners[0]);
+  const pairs = [];
+  for (let i = 0; i < winners.length; i += 2) pairs.push({ a: winners[i], b: winners[i + 1] || null });
+  t.rounds.push(pairs);
+  t.round++;
+  startRound(t);
+}
+async function finishTourney(t, champ) {
+  t.state = 'done';
+  t.winner = champ || null;
+  const pool = t.fee * t.players.length;
+  if (champ) {
+    await giveCoins(champ.id, pool);
+    await withLock(champ.id, async () => {
+      const p = await loadProg(champ.id);
+      p.c.tourneyWins = (p.c.tourneyWins || 0) + 1;
+      const evs = [{ kind: 'tourney', reward: pool }]; const add = P.checkAch(p, evs);
+      await saveProg(champ.id, p);
+      if (add) await giveCoins(champ.id, add);
+      connsOf(champ.id).forEach(c => send(c, { t: 'progev', events: evs, coins: pool + add }));
+      sendProg(champ.id);
+    }).catch(e => console.error('tourney prog', e.message));
+    bot.notify(champ.id, `🏆 <b>Турнирде жеңдіңіз!</b>\nЖүлде: <b>+${pool} ₸</b>`, '🃏 Ойынды ашу');
+    console.log(`[tourney] ${t.id} чемпион: ${champ.name} +${pool} ₸`);
+  }
+  pushTourney(t);
+  await persistTourneys();
+  setTimeout(() => tourneys.delete(t.id), 15 * 60e3);
+}
+// Уақытында толмаған турнирлерді болдырмау, ақшаны қайтару
+setInterval(async () => {
+  const now = Date.now();
+  for (const t of tourneys.values()) {
+    if (t.state !== 'wait' || now - t.created < SHOP.TOURNEY.waitMin * 60e3) continue;
+    t.state = 'done';
+    for (const p of t.players) await giveCoins(p.id, t.fee).catch(() => {});
+    console.log(`[tourney] ${t.id} толмады — ${t.players.length} ойыншыға ақша қайтарылды`);
+    pushTourney(t);
+    tourneys.delete(t.id);
+    await persistTourneys();
+  }
+}, 60e3);
+// Сервер қайта қосылса — аяқталмаған турнирлердің ақшасын қайтару
+async function restoreTourneys() {
+  const list = (await store.kvGet('tourneys').catch(() => null)) || [];
+  for (const t of list) for (const id of t.players || []) await store.addCoins(id, t.fee).catch(() => {});
+  if (list.length) console.log(`[tourney] қайта қосылу: ${list.length} турнирдің ақшасы қайтарылды`);
+  await store.kvSet('tourneys', []).catch(() => {});
+}
+
+// ======================= ХАБАРЛАНДЫРУЛАР =======================
+const turnNotified = new Map();
+function notifyTurn(room) {
+  const g = room.game;
+  const p = g && !g.over && Durak.pending(g);
+  if (!p) return;
+  const now = Date.now();
+  for (const si of p.seats) {
+    const s = room.seats[si];
+    if (!s || s.conn || s.user.guest) continue;
+    const key = room.code + ':' + s.user.id;
+    if (now - (turnNotified.get(key) || 0) < 3 * 60e3) continue;
+    turnNotified.set(key, now);
+    loadProg(s.user.id).then(pr => {
+      if (pr.notif.turn) bot.notify(s.user.id, `⏰ <b>Кезегің келді!</b>\nОйын жалғасып жатыр, ${Math.round(room.turnMs / 1000)} секунд ішінде жүрмесең, жүрісті уақыт жасайды.`, '▶ Ойынға оралу', room.code);
+    }).catch(() => {});
+  }
+}
+setInterval(() => { const now = Date.now(); for (const [k, v] of turnNotified) if (now - v > 3600e3) turnNotified.delete(k); }, 600e3);
+
+// Күн сайын 12:00-ден кейін: «бонусың дайын» (кешегі 7 күнде кірген, бүгін бонус алмағандарға)
+async function dailyJob() {
+  if (!bot.enabled) return;
+  const d = new Date(Date.now() + 5 * 3600e3);
+  if (d.getUTCHours() < 12) return;
+  const day = today();
+  if ((await store.kvGet('daily_notify')) === day) return;
+  await store.kvSet('daily_notify', day);
+  const ids = await store.dailyCandidates(day, Date.now() - 7 * 86400e3);
+  let sent = 0;
+  for (const id of ids) {
+    if (connsOf(id).length) continue;
+    const pr = P.normProg((await store.getProg(id).catch(() => null)) || {});
+    if (!pr.notif.daily) continue;
+    const ok = await bot.notify(id, '🎁 <b>Бүгінгі бонусың дайын!</b>\nКіріп, тегін ₸ ал және күнделікті тапсырмаларды орында 🃏', '🎁 Бонусты алу');
+    if (ok) sent++;
+    await new Promise(r => setTimeout(r, 60));
+  }
+  console.log(`[notify] күнделікті бонус: ${sent}/${ids.length}`);
+}
+// Апта аяқталғанда топ-3 ойыншыға жүлде
+async function weeklyJob() {
+  const prev = P.weekKey(Date.now() - 7 * 86400e3);
+  if ((await store.kvGet('weekly_paid')) === prev) return;
+  await store.kvSet('weekly_paid', prev);
+  const top = await store.weeklyTop(prev, SHOP.WEEKLY_PRIZES.length);
+  for (let i = 0; i < top.length; i++) {
+    const prize = SHOP.WEEKLY_PRIZES[i];
+    if (!prize || !(top[i].pts > 0)) continue;
+    await giveCoins(top[i].id, prize);
+    if (i === 0) await withLock(top[i].id, async () => {
+      const p = await loadProg(top[i].id);
+      p.c.weeklyChamp = (p.c.weeklyChamp || 0) + 1;
+      const evs = []; const add = P.checkAch(p, evs);
+      await saveProg(top[i].id, p);
+      if (add) await giveCoins(top[i].id, add);
+      sendProg(top[i].id);
+    }).catch(() => {});
+    connsOf(top[i].id).forEach(c => send(c, { t: 'progev', events: [{ kind: 'weekly', place: i + 1, reward: prize }], coins: prize }));
+    bot.notify(top[i].id, `🏆 <b>Апталық рейтинг: ${i + 1}-орын!</b>\nЖүлде: <b>+${prize} ₸</b>. Жаңа апта басталды — тағы жеңіске!`, '🃏 Ойынды ашу');
+  }
+  console.log(`[weekly] ${prev}: жүлде берілді (${top.length})`);
+}
+setInterval(() => { dailyJob().catch(e => console.error('daily job', e.message)); weeklyJob().catch(e => console.error('weekly job', e.message)); }, 10 * 60e3);
+
+// Stars жазылымы төленгенде
+async function onSub(id, exp, charge) {
+  const until = await store.setVipUntil(id, exp + 6 * 3600e3);
+  await withLock(id, async () => {
+    const p = await loadProg(id);
+    p.sub = { charge, exp, canceled: false };
+    await saveProg(id, p);
+  });
+  if (until != null) {
+    setVip(id, until);
+    pushMe(id, { vipUntil: until, dailyAmount: createStore.DAILY_BONUS * SHOP.VIP_DAILY_MULT });
+  }
+  sendProg(id);
+  connsOf(id).forEach(c => send(c, { t: 'bonus', kind: 'sub', amount: SHOP.SUB.days, coins: null }));
+}
+
 const bot = createBot({
   token: BOT_TOKEN, publicUrl: SELF_URL, store,
   hooks: {
-    createGroupRoom, lobbyInfo,
+    createGroupRoom, lobbyInfo, onSub,
     onDiamonds(id, total, added) {
       pushMe(id, { diamonds: total });
       for (const c of conns) if (c.user && c.user.id === id) send(c, { t: 'bonus', kind: 'diamonds', amount: added, coins: null });
@@ -656,6 +1205,8 @@ if (SELF_URL) setInterval(() => {
 
 store.init()
   .then(() => console.log('Деректер қоры дайын:', store.kind))
+  .then(() => restoreTourneys())
+  .then(() => { weeklyJob().catch(e => console.error('weekly job', e.message)); })
   .catch(e => console.error('Деректер қорына қосылу қатесі:', e.message))
   .finally(() => server.listen(PORT, () => {
     console.log('Дурак сервері іске қосылды: http://localhost:' + PORT, BOT_TOKEN ? '(Telegram тексеру қосулы)' : '(BOT_TOKEN жоқ — тексерусіз)');
