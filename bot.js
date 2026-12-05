@@ -35,11 +35,11 @@ const T = {
     groupLobby: (r, creator) => {
       const lines = r.players.map((p, i) => `${i + 1}. ${p.vip ? '👑 ' : '👤 '}${esc(p.name)}`);
       for (let i = r.players.length; i < r.max; i++) lines.push(`${i + 1}. ▫️ <i>бос орын…</i>`);
-      const st = r.state === 'playing' ? '🎮 <b>Ойын жүріп жатыр!</b>' : r.state === 'over' ? `🏁 <b>Ойын аяқталды!</b>${r.durak ? `\n🃏 Дурак: <b>${esc(r.durak)}</b>` : ''}${r.winners ? `\n🏆 ${r.winners}` : ''}` : '▶ Қосылу үшін төмендегі батырманы басыңыз';
+      const st = r.state === 'playing' ? '🎮 <b>Ойын жүріп жатыр!</b>' : r.state === 'over' ? `🏁 <b>Ойын аяқталды!</b>${r.durak ? `\n🃏 Дурак: <b>${esc(r.durak)}</b>` : ''}${r.winners ? `\n🏆 ${r.winners}` : ''}` : '✋ «Қосылу» басыңыз — қосымшаны ашудың қажеті жоқ.\n▶ Үстел иесі «Бастау» басқанда ойын басталады.';
       return `🃏 <b>ДУРАК</b> · бөлме <code>${r.code}</code>\n${esc(creator)} ойын ашты\n${LINE}\n` +
         `💰 Ставка: <b>${fmt(r.bet)} ₸</b>\n👥 Ойыншы: <b>${r.players.length}/${r.max}</b>\n🎴 ${r.transfer ? 'переводной' : 'подкидной'}${r.cheat ? ' · шулер' : ''}\n${LINE}\n${lines.join('\n')}\n\n${st}`;
     },
-    join: '▶ Ойынға кіру', again: '🔄 Қайта ойнау',
+    join: '▶ Ойынға кіру', again: '🔄 Қайта ойнау', gJoin: '✋ Қосылу', gLeave: '🚪 Шығу', gStart: '▶ Бастау', gOpen: '🎮 Қосымшада ашу',
     top: list => `🏆 <b>Үздік ойыншылар</b> · ақша бойынша\n${LINE}\n` + (list.length ? list.map((p, i) => `${MEDALS[i] || '<b>' + (i + 1) + '.</b>'} ${isVipP(p) ? '👑 ' : ''}${esc(p.name)} — <b>${fmt(p.coins)} ₸</b>`).join('\n') : 'Әзірге бос'),
     weekly: (list, mine, endsAt) => {
       const left = Math.max(0, endsAt - Date.now()), d = Math.floor(left / 86400e3), h = Math.floor(left / 3600e3) % 24;
@@ -101,11 +101,11 @@ const T = {
     groupLobby: (r, creator) => {
       const lines = r.players.map((p, i) => `${i + 1}. ${p.vip ? '👑 ' : '👤 '}${esc(p.name)}`);
       for (let i = r.players.length; i < r.max; i++) lines.push(`${i + 1}. ▫️ <i>свободно…</i>`);
-      const st = r.state === 'playing' ? '🎮 <b>Игра идёт!</b>' : r.state === 'over' ? `🏁 <b>Игра окончена!</b>${r.durak ? `\n🃏 Дурак: <b>${esc(r.durak)}</b>` : ''}${r.winners ? `\n🏆 ${r.winners}` : ''}` : '▶ Нажмите кнопку ниже, чтобы присоединиться';
+      const st = r.state === 'playing' ? '🎮 <b>Игра идёт!</b>' : r.state === 'over' ? `🏁 <b>Игра окончена!</b>${r.durak ? `\n🃏 Дурак: <b>${esc(r.durak)}</b>` : ''}${r.winners ? `\n🏆 ${r.winners}` : ''}` : '✋ Нажмите «Войти» — открывать приложение не нужно.\n▶ Игра начнётся, когда хозяин стола нажмёт «Начать».';
       return `🃏 <b>ДУРАК</b> · комната <code>${r.code}</code>\n${esc(creator)} открыл игру\n${LINE}\n` +
         `💰 Ставка: <b>${fmt(r.bet)} ₸</b>\n👥 Игроков: <b>${r.players.length}/${r.max}</b>\n🎴 ${r.transfer ? 'переводной' : 'подкидной'}${r.cheat ? ' · шулер' : ''}\n${LINE}\n${lines.join('\n')}\n\n${st}`;
     },
-    join: '▶ Войти в игру', again: '🔄 Сыграть ещё',
+    join: '▶ Войти в игру', again: '🔄 Сыграть ещё', gJoin: '✋ Войти', gLeave: '🚪 Выйти', gStart: '▶ Начать', gOpen: '🎮 Открыть в приложении',
     top: list => `🏆 <b>Лучшие игроки</b> · по деньгам\n${LINE}\n` + (list.length ? list.map((p, i) => `${MEDALS[i] || '<b>' + (i + 1) + '.</b>'} ${isVipP(p) ? '👑 ' : ''}${esc(p.name)} — <b>${fmt(p.coins)} ₸</b>`).join('\n') : 'Пока пусто'),
     weekly: (list, mine, endsAt) => {
       const left = Math.max(0, endsAt - Date.now()), d = Math.floor(left / 86400e3), h = Math.floor(left / 3600e3) % 24;
@@ -252,6 +252,16 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
     const extra = btnText ? { reply_markup: { inline_keyboard: [[{ text: btnText, url: appLink(startParam || '') }]] } } : undefined;
     return image ? sendPhoto(uid, image, text, extra) : send(uid, text, extra);
   }
+  // Топтағы бөлме батырмалары
+  function groupKb(t, info) {
+    const code = info.code;
+    if (info.state === 'playing') return { inline_keyboard: [[{ text: t.join, url: appLink(code) }]] };
+    return { inline_keyboard: [
+      [{ text: t.gJoin, callback_data: 'gj:' + code }, { text: t.gLeave, callback_data: 'gl:' + code }],
+      [{ text: info.state === 'over' ? t.again : t.gStart, callback_data: 'gs:' + code }],
+      [{ text: t.gOpen, url: appLink(code) }]
+    ] };
+  }
   const topKb = (t, scope) => ({ inline_keyboard: [[
     { text: (scope === 'all' ? '• ' : '') + t.bAll, callback_data: 'top' }, { text: (scope === 'week' ? '• ' : '') + t.bWeek, callback_data: 'week' }
   ], [{ text: t.openApp, web_app: { url: publicUrl } }]] });
@@ -305,7 +315,8 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
       const bet = Math.trunc(Number(args[0])) || 100;
       const max = Math.trunc(Number(args[1])) || 4;
       const room = hooks.createGroupRoom({ chatId: chat.id, title: chat.title, lang: langOf(from), creator: { id: from.id, name } }, { bet, max });
-      const m = await send(chat.id, t.groupLobby(hooks.lobbyInfo(room), name), { reply_markup: { inline_keyboard: [[{ text: t.join, url: appLink(room.code) }]] } });
+      const info = hooks.lobbyInfo(room);
+      const m = await send(chat.id, t.groupLobby(info, name), { reply_markup: groupKb(t, info) });
       if (m) room.group.msgId = m.message_id;
       return;
     }
@@ -348,6 +359,13 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
     }
     if (u.callback_query) {
       const q = u.callback_query, t = T[langOf(q.from)], chatId = q.message ? q.message.chat.id : q.from.id;
+      const g = String(q.data || '').match(/^g([jls]):([A-Z0-9]{5})$/);
+      if (g) {
+        const kind = { j: 'join', l: 'leave', s: 'start' }[g[1]];
+        let r = { msg: '' };
+        try { r = await hooks.groupAction(kind, g[2], q.from, langOf(q.from)); } catch (e) { console.warn('[bot] groupAction', e.message); }
+        return api('answerCallbackQuery', { callback_query_id: q.id, text: r.msg || undefined, show_alert: !r.ok && !!r.msg });
+      }
       await api('answerCallbackQuery', { callback_query_id: q.id });
       if (q.data === 'shop') return cmdShop(chatId, q.from, t);
       if (q.data === 'top' || q.data === 'week') {
@@ -430,7 +448,7 @@ module.exports = function createBot({ token, publicUrl, store, hooks }) {
         chat_id: room.group.chatId, message_id: room.group.msgId, parse_mode: 'HTML',
         text: t.groupLobby(hooks.lobbyInfo(room), room.group.creator.name),
         link_preview_options: { is_disabled: true },
-        reply_markup: { inline_keyboard: room.game && room.game.over ? [] : [[{ text: t.join, url: appLink(room.code) }]] }
+        reply_markup: groupKb(t, hooks.lobbyInfo(room))
       });
     }, 1200));
   }

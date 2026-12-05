@@ -146,7 +146,7 @@ function close(conn) {
   const seat = room.seats.find(s => s.conn === conn);
   if (!seat) return;
   seat.conn = null;
-  if (!room.game) room.seats = room.seats.filter(s => s !== seat); // ойын басталмаса — орынды босатады
+  if (!room.game && !seat.tg) room.seats = room.seats.filter(s => s !== seat); // ойын басталмаса — орынды босатады (чаттан қосылғандар қалады)
   if (conn.talking) room.seats.forEach(s => s.conn && send(s.conn, { t: 'vc_state', seat: room.seats.indexOf(seat), on: false }));
   if (!room.seats.length && !room.group) { clearTimeout(room.timer); rooms.delete(room.code); return; }
   if (!room.seats.length) { room.touched = Date.now(); syncGroup(room); return; }
@@ -327,6 +327,12 @@ function startGame(room) {
   room.game = Durak.createGame(room.seats.length, { transfer: room.transfer, hold: true, deck: room.deck, cheat: room.cheat });
   room.result = null;
   afterChange(room);
+  // Чаттан қосылып, қосымшаны ашпаған ойыншыларға хабар
+  if (room.group) room.seats.forEach(s => {
+    if (s.conn || !s.tg || s.user.guest) return;
+    const ru = room.group.lang === 'ru';
+    bot.notify(s.user.id, ru ? `🎮 <b>Игра началась!</b>\nКомната <code>${room.code}</code> · ставка ${room.bet} ₸\nЗаходите, ваш ход скоро 👇` : `🎮 <b>Ойын басталды!</b>\nБөлме <code>${room.code}</code> · ставка ${room.bet} ₸\nКіріңіз, жүрісіңіз жақында 👇`, ru ? '▶ Войти в игру' : '▶ Ойынға кіру', room.code);
+  });
 }
 
 async function onMessage(conn, msg) {
@@ -785,7 +791,7 @@ async function onMessage(conn, msg) {
   if (msg.t === 'start') {
     if (room.tourney || hostOf(room) !== user.id || (room.game && !room.game.over)) return;
     // Желіде жоқтарды шығарып, қайта бастау
-    room.seats = room.seats.filter(s => s.conn);
+    room.seats = room.seats.filter(s => s.conn || s.tg);
     if (room.seats.length < 2) { send(conn, { t: 'error', msg: 'Кемінде 2 ойыншы керек' }); return; }
     if (room.bet > 0) {
       for (const s of room.seats) {
@@ -922,6 +928,58 @@ function createGroupRoom(group, opts) {
   room.group.sig = JSON.stringify(lobbyInfo(room));
   console.log(`[group] ${group.title} (${group.chatId}): бөлме ${code}`);
   return room;
+}
+// Топ чатындағы батырмалар: қосылу / шығу / бастау (қосымшаны ашпай-ақ)
+async function groupAction(kind, code, tgUser, lang) {
+  const ru = lang === 'ru', L = (kk, r) => ru ? r : kk;
+  const room = rooms.get(String(code || '').toUpperCase());
+  if (!room || !room.group) return { msg: L('Бұл бөлме жабылған. Жаңа ойын: /play', 'Комната закрыта. Новая игра: /play') };
+  const id = Number(tgUser.id);
+  const name = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ').trim() || tgUser.username || 'Ойыншы';
+  const playing = room.game && !room.game.over;
+  const mine = room.seats.find(s => s.user.id === id);
+  if (kind === 'join') {
+    if (mine) return { ok: true, msg: L('Сіз үстелдесіз ✅', 'Вы уже за столом ✅') };
+    if (playing) return { msg: L('Ойын басталып кетті', 'Игра уже идёт') };
+    if (room.seats.length >= room.max) return { msg: L('Үстел толы', 'Стол заполнен') };
+    if (tourneyOf(id)) return { msg: L('Сіз турнирге тіркелгенсіз', 'Вы записаны на турнир') };
+    if (room.kicked && room.kicked.has(id)) return { msg: L('Сізді бұл үстелден шығарған', 'Вас выгнали с этого стола') };
+    const { player } = await store.upsertPlayer({ id, name: name.slice(0, 64), username: tgUser.username || null, photo: null });
+    const user = { id, name: player.name || name, photo: player.photo || null, vipUntil: Number(player.vip_until || 0) };
+    try { const pr = await loadProg(id); user.lvl = P.levelOf(pr.xp).level; user.frame = pr.eq.frame || ''; } catch (e) {}
+    if (room.vipOnly && !isVip(user)) return { msg: L('Бұл үстел тек VIP үшін 👑', 'Этот стол только для VIP 👑') };
+    if (room.bet > 0 && player.coins < needCoins(room)) return { msg: L(`Балансыңыз жетпейді: кемінде ${needCoins(room)} ₸ керек`, `Не хватает денег: нужно минимум ${needCoins(room)} ₸`) };
+    if (room.seats.some(s => s.user.id === id) || room.seats.length >= room.max) return { msg: L('Үстел толы', 'Стол заполнен') };
+    room.seats.push({ user, conn: null, coins: player.coins, tg: true });
+    room.touched = Date.now();
+    if (isVip(user)) sysChat(room, '👑 VIP {0} үстелге келді!', user.name);
+    if (!room.game && room.seats.length === room.max) startGame(room);
+    else { if (room.game && room.game.over) { room.game = null; room.result = null; } broadcast(room); }
+    return { ok: true, msg: L(`Сіз үстелдесіз! ${room.seats.length}/${room.max}`, `Вы за столом! ${room.seats.length}/${room.max}`) };
+  }
+  if (kind === 'leave') {
+    if (!mine) return { msg: L('Сіз бұл үстелде жоқсыз', 'Вас нет за этим столом') };
+    if (playing) return { msg: L('Ойын кезінде шығуға болмайды', 'Во время игры выйти нельзя') };
+    if (mine.conn) { mine.conn.room = null; send(mine.conn, { t: 'left' }); }
+    room.seats = room.seats.filter(s => s !== mine);
+    room.touched = Date.now();
+    if (!room.seats.length) syncGroup(room); else broadcast(room);
+    return { ok: true, msg: L('Үстелден шықтыңыз', 'Вы вышли из-за стола') };
+  }
+  if (kind === 'start') {
+    if (playing) return { msg: L('Ойын жүріп жатыр', 'Игра уже идёт') };
+    if (!mine) return { msg: L('Алдымен «Қосылу» басыңыз', 'Сначала нажмите «Войти»') };
+    if (hostOf(room) !== id) { const h = room.seats.find(s => s.user.id === hostOf(room)); return { msg: L(`Ойынды үстел иесі бастайды: ${h ? h.user.name : ''}`, `Игру начинает хозяин стола: ${h ? h.user.name : ''}`) }; }
+    room.seats = room.seats.filter(s => s.conn || s.tg);
+    if (room.seats.length < 2) return { msg: L('Кемінде 2 ойыншы керек', 'Нужно минимум 2 игрока') };
+    if (room.bet > 0) for (const s of room.seats) {
+      const c = await balanceOf(s.user); s.coins = c;
+      if (c == null || c < room.bet * (room.seats.length - 1)) return { msg: L(`${s.user.name}: балансы жетпейді`, `${s.user.name}: не хватает денег`) };
+    }
+    startGame(room);
+    return { ok: true, msg: L('Ойын басталды! 🎮', 'Игра началась! 🎮') };
+  }
+  return { msg: '' };
 }
 const escHtml = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const giftText = label => label.startsWith('item:') ? '🎨 безендіру' : label.startsWith('vip:') ? `👑 VIP ${label.slice(4)} күн` : label;
@@ -1192,7 +1250,7 @@ async function onSub(id, exp, charge) {
 const bot = createBot({
   token: BOT_TOKEN, publicUrl: SELF_URL, store,
   hooks: {
-    createGroupRoom, lobbyInfo, onSub,
+    createGroupRoom, lobbyInfo, onSub, groupAction,
     onDiamonds(id, total, added) {
       pushMe(id, { diamonds: total });
       for (const c of conns) if (c.user && c.user.id === id) send(c, { t: 'bonus', kind: 'diamonds', amount: added, coins: null });
